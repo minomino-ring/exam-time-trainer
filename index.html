@@ -36,7 +36,7 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e9e9e6;border-radius:12px;padding:4px;margin:18px 0}
 .tab{background:transparent;color:#555;padding:12px 5px;font-size:14px}
 .tab.active{background:white;color:#245db5;box-shadow:0 1px 4px #00000018}
-.schedule-row{background:#f7f7f5;border:1px solid #e7e7e3;border-radius:12px;padding:12px;margin:12px 0;min-width:0}
+.schedule-row{background:#f7f7f5;border:1px solid #e7e7e3;border-radius:12px;padding:14px;margin:12px 0;min-width:0}
 .schedule-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .schedule-fields>div{min-width:0}
 .schedule-fields input{font-size:16px;padding:11px}
@@ -44,6 +44,9 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 .enable-label{display:flex;align-items:center;gap:8px;font-size:14px;margin:0}
 .remove{background:#eee;color:#777;font-size:13px;padding:8px 12px}
 .add{width:100%;background:#edf2fb;color:#245db5;margin-top:8px}
+.section-title{font-weight:700;font-size:16px;margin-bottom:6px}
+.preset-name{font-weight:700;font-size:16px;margin-bottom:10px}
+.empty-message{color:#888;font-size:13px;text-align:center;padding:18px 4px}
 </style>
 </head>
 <body>
@@ -69,16 +72,35 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 </div>
 
 <div id="realPanel" class="hidden">
+
 <div class="panel">
-<div style="font-weight:650">自動開始スケジュール</div>
-<p class="muted">開始時刻と制限時間を登録し、オンにすると指定時刻に自動で計測を開始します。</p>
+<div class="section-title">プリセットの追加</div>
+<p class="muted">開始時刻と制限時間を設定して保存します。プリセット名は任意です。</p>
+
+<label for="newPresetName">プリセット名（任意）</label>
+<input id="newPresetName" type="text" maxlength="30" placeholder="例：英語、数学">
+
+<div class="schedule-fields">
+<div>
+<label for="newPresetTime">開始時刻</label>
+<input id="newPresetTime" type="time" value="09:00">
+</div>
+<div>
+<label for="newPresetMinutes">制限時間（分）</label>
+<input id="newPresetMinutes" type="number" min="1" max="1440" value="80">
+</div>
+</div>
+
+<button class="add" id="addSchedule">＋ プリセットを保存</button>
+<p class="muted">保存した直後は自動開始OFFになります。</p>
+</div>
+
+<div class="panel">
+<div class="section-title">保存済みプリセット</div>
+<p class="muted">自動開始をONにすると、指定時刻に計測を開始します。</p>
 <div id="scheduleList"></div>
-<button class="add" id="addSchedule">＋ スケジュールを追加</button>
 </div>
-<div class="panel">
-<div style="font-weight:650">自動開始の状態</div>
-<p class="muted" id="scheduleStatus">オンにしたスケジュールは、この画面を開いている間に確認されます。</p>
-</div>
+
 </div>
 <p class="muted" id="error"></p>
 </section>
@@ -173,12 +195,14 @@ $("realTab").onclick=()=>setTab("real");
 function saveSchedules(){
  try{localStorage.setItem("examTimerSchedules",JSON.stringify(schedules));}catch(e){}
 }
+
 function loadSchedules(){
  try{
   const data=JSON.parse(localStorage.getItem("examTimerSchedules")||"null");
   if(Array.isArray(data)){
    schedules=data.map((s,i)=>({
     id:Number(s.id)||i+1,
+    name:typeof s.name==="string"?s.name:"",
     time:/^\d{2}:\d{2}$/.test(s.time)?s.time:"09:00",
     minutes:Math.min(1440,Math.max(1,Number(s.minutes)||80)),
     enabled:!!s.enabled
@@ -186,25 +210,36 @@ function loadSchedules(){
    scheduleId=Math.max(0,...schedules.map(s=>s.id));
   }
  }catch(e){schedules=[];}
- if(!schedules.length){
-  schedules=[{id:++scheduleId,time:"09:00",minutes:80,enabled:false}];
- }
-}
-
-function updateScheduleStatus(){
- const count=schedules.filter(s=>s.enabled).length;
- $("scheduleStatus").textContent=count
-  ?count+"件のスケジュールがオンです。指定時刻になると自動で開始します。"
-  :"現在オンになっているスケジュールはありません。";
 }
 
 function renderSchedules(){
  const list=$("scheduleList");
  list.replaceChildren();
 
+ if(!schedules.length){
+  const empty=document.createElement("div");
+  empty.className="empty-message";
+  empty.textContent="保存済みプリセットはありません。";
+  list.appendChild(empty);
+  return;
+ }
+
  schedules.forEach(s=>{
   const card=document.createElement("div");
   card.className="schedule-row";
+
+  const title=document.createElement("div");
+  title.className="preset-name";
+  title.textContent=s.name.trim()||`${s.time}開始・${s.minutes}分`;
+
+  const nameLabel=document.createElement("label");
+  nameLabel.textContent="プリセット名（任意）";
+  const nameInput=document.createElement("input");
+  nameInput.type="text";
+  nameInput.maxLength=30;
+  nameInput.value=s.name;
+  nameInput.placeholder="プリセット名";
+  nameLabel.appendChild(nameInput);
 
   const fields=document.createElement("div");
   fields.className="schedule-fields";
@@ -248,41 +283,70 @@ function renderSchedules(){
   remove.textContent="削除";
 
   bottom.append(enableLabel,remove);
-  card.append(fields,bottom);
+  card.append(title,nameLabel,fields,bottom);
   list.appendChild(card);
+
+  nameInput.onchange=()=>{
+   s.name=nameInput.value.trim();
+   title.textContent=s.name||`${s.time}開始・${s.minutes}分`;
+   saveSchedules();
+  };
 
   timeInput.onchange=()=>{
    s.time=timeInput.value;
+   title.textContent=s.name||`${s.time}開始・${s.minutes}分`;
    saveSchedules();
   };
+
   limitInput.onchange=()=>{
    const n=Number(limitInput.value);
    if(Number.isInteger(n)&&n>=1&&n<=1440){
     s.minutes=n;
+    title.textContent=s.name||`${s.time}開始・${s.minutes}分`;
     saveSchedules();
    }else{
     limitInput.value=s.minutes;
    }
   };
+
   checkbox.onchange=()=>{
    s.enabled=checkbox.checked;
    saveSchedules();
-   updateScheduleStatus();
   };
+
   remove.onclick=()=>{
    schedules=schedules.filter(x=>x.id!==s.id);
    renderSchedules();
    saveSchedules();
-   updateScheduleStatus();
   };
  });
- updateScheduleStatus();
 }
 
 $("addSchedule").onclick=()=>{
- schedules.push({id:++scheduleId,time:"09:00",minutes:80,enabled:false});
- renderSchedules();
+ const name=$("newPresetName").value.trim();
+ const time=$("newPresetTime").value;
+ const minutes=Number($("newPresetMinutes").value);
+
+ if(!time||!Number.isInteger(minutes)||minutes<1||minutes>1440){
+  $("error").textContent="開始時刻と1〜1440分の制限時間を設定してください。";
+  return;
+ }
+
+ schedules.push({
+  id:++scheduleId,
+  name:name,
+  time:time,
+  minutes:minutes,
+  enabled:false
+ });
+
  saveSchedules();
+ renderSchedules();
+
+ $("newPresetName").value="";
+ $("newPresetTime").value="09:00";
+ $("newPresetMinutes").value="80";
+ $("error").textContent="";
 };
 
 loadSchedules();
