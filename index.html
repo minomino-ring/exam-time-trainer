@@ -17,6 +17,7 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 8px}
 input{display:block;width:100%;max-width:100%;min-width:0;padding:13px;border:1px solid #ccc;border-radius:10px;font-size:17px;background:white;color:#222;appearance:none;-webkit-appearance:none}
 input[type="checkbox"]{appearance:auto;-webkit-appearance:auto;width:20px;height:20px;min-width:20px;padding:0;margin:0;accent-color:#2865c7}
 button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
 .primary{background:#2865c7;color:white;width:100%}
 .secondary{background:#eee;color:#222}
 .row{display:flex;gap:10px;margin-top:14px}
@@ -64,11 +65,15 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 <div class="panel">
 <label for="virtualStart">開始時刻</label>
 <input id="virtualStart" type="time" value="09:00">
+
+<label for="virtualWait" style="margin-top:22px">今から何分後に開始するか</label>
+<input id="virtualWait" type="number" min="0" max="1440" value="0">
+
 <label for="virtualLimit" style="margin-top:22px">制限時間（分）</label>
 <input id="virtualLimit" type="number" min="1" max="1440" value="80">
 </div>
 <button class="primary" id="virtualStartBtn">計測開始</button>
-<p class="muted">設定した時刻から仮想時計が進みます。実際の時刻とは独立しています。</p>
+<p class="muted">待機時間を設定すると、仮想時計は開始時刻よりその分数だけ前から動き始めます。設定した開始時刻になると計測が始まります。</p>
 </div>
 
 <div id="realPanel" class="hidden">
@@ -166,6 +171,7 @@ const compact=s=>{
 };
 
 let base=0;
+let clockBase=0;
 let limit=0;
 let startDate=null;
 let laps=[];
@@ -380,8 +386,13 @@ function virtualDate(seconds){
  return new Date(startDate.getTime()+seconds*1000);
 }
 
+// 計測開始時刻より前は経過時間を0秒にする
 function elapsed(){
- return (Date.now()-base)/1000;
+ return Math.max(0,(Date.now()-base)/1000);
+}
+
+function clockElapsed(){
+ return (Date.now()-clockBase)/1000;
 }
 
 function updateClock(t){
@@ -397,9 +408,23 @@ function updateClock(t){
 
 function update(){
  if(!running)return;
+
+ const now=Date.now();
  const t=elapsed();
- updateClock(t);
+
+ // 仮想時計は待機中も進める
+ updateClock(mode==="virtual"?clockElapsed():t);
  $("elapsed").textContent=fmt(t);
+
+ // 計測開始時刻に達するまでは計測しない
+ if(now<base){
+  $("status").textContent="計測開始前";
+  $("lapBtn").disabled=true;
+  $("alert").classList.add("hidden");
+  return;
+ }
+
+ $("lapBtn").disabled=false;
 
  if(t>=limit){
   $("status").textContent="制限時間超過 +"+compact(t-limit);
@@ -415,19 +440,33 @@ function update(){
  }
 }
 
-function startTimer(which,duration,startTimestamp){
+function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockStartTimestamp=null,deadlineTimestamp=null){
  mode=which;
  limit=duration*60;
+
+ // base：実際の計測開始時刻
  base=startTimestamp;
- startDate=new Date(startTimestamp);
+
+ // clockBase：仮想時計が動き始める実時刻
+ clockBase=clockStartTimestamp===null?startTimestamp:clockStartTimestamp;
+
+ // 仮想時計の最初の表示時刻
+ startDate=which==="virtual"&&virtualClockStart
+  ?new Date(virtualClockStart)
+  :new Date(startTimestamp);
+
  laps=[];
  alerted=false;
  running=true;
 
- const deadline=new Date(startTimestamp+limit*1000);
+ const deadline=new Date(
+  deadlineTimestamp===null?startTimestamp+limit*1000:deadlineTimestamp
+ );
+
  $("deadline").textContent=pad(deadline.getHours())+":"+pad(deadline.getMinutes());
  $("lapCount").textContent="0";
  $("alert").classList.add("hidden");
+ $("lapBtn").disabled=false;
  $("modeLabel").textContent=which==="real"?"現在時刻で計測中":"仮想時刻で計測中";
 
  show("running");
@@ -439,21 +478,46 @@ function startTimer(which,duration,startTimestamp){
 
 $("virtualStartBtn").onclick=()=>{
  const value=$("virtualStart").value;
+ const wait=Number($("virtualWait").value);
  const n=Number($("virtualLimit").value);
 
- if(!value||!Number.isInteger(n)||n<1||n>1440){
-  $("error").textContent="開始時刻と1〜1440分の制限時間を設定してください。";
+ if(!value||
+    !Number.isInteger(wait)||wait<0||wait>1440||
+    !Number.isInteger(n)||n<1||n>1440){
+  $("error").textContent="開始時刻、0〜1440分の待機時間、1〜1440分の制限時間を設定してください。";
   return;
  }
 
  const [h,m]=value.split(":").map(Number);
- const d=new Date();
- d.setHours(h,m,0,0);
+
+ // 仮想上の試験開始時刻
+ const virtualStart=new Date();
+ virtualStart.setHours(h,m,0,0);
+
+ // 待機開始時点の実時刻
+ const launchTime=Date.now();
+
+ // 実際に計測を開始する時刻
+ const actualStart=launchTime+wait*60*1000;
+
+ // 仮想時計は開始時刻より待機時間分だけ前から動く
+ const virtualClockStart=new Date(
+  virtualStart.getTime()-wait*60*1000
+ );
+
+ // 制限時刻は仮想上の開始時刻から制限時間後
+ const virtualDeadline=virtualStart.getTime()+n*60*1000;
 
  $("error").textContent="";
- startTimer("virtual",n,Date.now());
- startDate=d;
- update();
+
+ startTimer(
+  "virtual",
+  n,
+  actualStart,
+  virtualClockStart,
+  launchTime,
+  virtualDeadline
+ );
 };
 
 function checkSchedules(){
@@ -481,9 +545,10 @@ function checkSchedules(){
 }
 
 $("lapBtn").onclick=()=>{
- if(!running)return;
+ if(!running||Date.now()<base)return;
+
  const t=elapsed();
- const d=mode==="real"?new Date():virtualDate(t);
+ const d=mode==="real"?new Date():virtualDate(clockElapsed());
  const previous=laps.length?laps[laps.length-1].t:0;
 
  laps.push({
@@ -550,7 +615,7 @@ $("finishBtn").onclick=()=>{
 
  const last=laps.length?laps[laps.length-1].t:0;
  const finalSplit=t-last;
- const finalDate=mode==="real"?new Date():virtualDate(t);
+ const finalDate=mode==="real"?new Date():virtualDate(clockElapsed());
 
  const finalRow=document.createElement("div");
  finalRow.className="lap";
