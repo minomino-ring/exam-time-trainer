@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -8,13 +7,13 @@
 <title>試験時間タイマー</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:22px 16px 40px;background:#f5f5f2;color:#222;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+body{margin:0;padding:16px 16px 40px;background:#f5f5f2;color:#222;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
 main{width:100%;max-width:460px;margin:auto;min-width:0}
 h1{text-align:center;font-size:24px;margin:12px 0 6px}
-.sub{text-align:center;color:#777;font-size:13px;margin-bottom:25px}
+.sub{text-align:center;color:#777;font-size:13px;margin-bottom:20px}
 .panel{width:100%;min-width:0;background:white;border:1px solid #e3e3df;border-radius:16px;padding:18px;margin:14px 0}
 label{display:block;font-size:14px;font-weight:600;margin:10px 0 8px}
-input{display:block;width:100%;max-width:100%;min-width:0;padding:13px;border:1px solid #ccc;border-radius:10px;font-size:17px;background:white;color:#222;appearance:none;-webkit-appearance:none}
+input,select{display:block;width:100%;max-width:100%;min-width:0;padding:13px;border:1px solid #ccc;border-radius:10px;font-size:16px;background:white;color:#222}
 input[type="checkbox"]{appearance:auto;-webkit-appearance:auto;width:20px;height:20px;min-width:20px;padding:0;margin:0;accent-color:#2865c7}
 button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;cursor:pointer}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -41,7 +40,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .schedule-row{background:#f7f7f5;border:1px solid #e7e7e3;border-radius:12px;padding:14px;margin:12px 0;min-width:0}
 .schedule-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .schedule-fields>div{min-width:0}
-.schedule-fields input{font-size:16px;padding:11px}
+.schedule-fields input,.schedule-fields select{font-size:15px;padding:11px 7px}
 .schedule-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
 .enable-label{display:flex;align-items:center;gap:8px;font-size:14px;margin:0}
 .remove{background:#eee;color:#777;font-size:13px;padding:8px 12px}
@@ -49,12 +48,24 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .section-title{font-weight:700;font-size:16px;margin-bottom:6px}
 .preset-name{font-weight:700;font-size:16px;margin-bottom:10px}
 .empty-message{color:#888;font-size:13px;text-align:center;padding:18px 4px}
+.common-setting{background:white;border:1px solid #e3e3df;border-radius:14px;padding:12px 15px;margin:12px 0 16px}
+.common-setting-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.common-setting-title{font-weight:700;font-size:14px}
+.switch-label{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}
+.switch-label input{width:20px;height:20px}
+.common-description{font-size:12px;color:#777;margin:8px 0 0}
+.preset-select{margin-bottom:15px}
+.preset-select select{margin-top:7px}
+.preset-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.preset-fields>div{min-width:0}
+.preset-fields input{font-size:16px;padding:11px}
+.legacy-note{font-size:11px;color:#888;margin-top:5px}
 @media(max-width:360px){
  .lap{gap:5px}
  .lap-time{gap:7px;font-size:12px}
  .lap-time strong{font-size:12px}
  .schedule-fields{gap:6px}
- .schedule-fields input{font-size:14px;padding:10px 7px}
+ .schedule-fields input,.schedule-fields select{font-size:13px;padding:10px 5px}
 }
 </style>
 </head>
@@ -62,6 +73,17 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <main>
 <h1>試験時間タイマー</h1>
 <div class="sub">試験本番の時間感覚を再現</div>
+
+<div class="common-setting">
+ <div class="common-setting-row">
+  <span class="common-setting-title">共通設定：一律5分</span>
+  <label class="switch-label">
+   <input type="checkbox" id="uniformWait">
+   <span id="uniformWaitText">OFF</span>
+  </label>
+ </div>
+ <p class="common-description">ONにすると、すべてのプリセットの待機時間を一時的に5分にします。OFFにすると個別設定に戻ります。</p>
+</div>
 
 <section id="setup">
 <div class="tabs">
@@ -71,14 +93,28 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div id="virtualPanel">
 <div class="panel">
-<label for="virtualStart">開始時刻</label>
-<input id="virtualStart" type="time" value="09:00">
 
-<label for="virtualWait" style="margin-top:22px">待機時間（分）</label>
-<input id="virtualWait" type="number" min="0" max="1440" value="0">
+<div class="preset-select">
+ <label for="virtualPreset">プリセットから選択</label>
+ <select id="virtualPreset">
+  <option value="">手動で設定する</option>
+ </select>
+</div>
+
+<div class="preset-fields">
+ <div>
+  <label for="virtualStart">計測開始時刻</label>
+  <input id="virtualStart" type="time" value="09:00">
+ </div>
+ <div>
+  <label for="virtualWait">待機時間（分）</label>
+  <input id="virtualWait" type="number" min="0" max="1440" value="0">
+ </div>
+</div>
 
 <label for="virtualLimit" style="margin-top:22px">制限時間（分）</label>
 <input id="virtualLimit" type="number" min="1" max="1440" value="80">
+<p class="muted" id="virtualPresetInfo">プリセットを選ぶと、登録した開始時刻と制限時間が読み込まれます。</p>
 </div>
 <button class="primary" id="virtualStartBtn">計測開始</button>
 <p class="muted">待機時間を設定すると、仮想時計は開始時刻よりその分数だけ前から動き始めます。設定した開始時刻になると計測が始まります。</p>
@@ -87,10 +123,16 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div id="realPanel" class="hidden">
 <div class="panel">
 <div class="section-title">プリセットの追加</div>
-<p class="muted">開始時刻・待機時間・制限時間を設定して保存します。プリセット名は任意です。</p>
+<p class="muted">分類名と科目名、開始時刻、制限時間を設定して保存します。</p>
 
-<label for="newPresetName">プリセット名（任意）</label>
-<input id="newPresetName" type="text" maxlength="30" placeholder="例：英語、数学">
+<label for="newPresetCategory">分類名</label>
+<select id="newPresetCategory">
+ <option value="共通テスト">共通テスト</option>
+ <option value="阪大">阪大</option>
+</select>
+
+<label for="newPresetSubject">科目名</label>
+<select id="newPresetSubject"></select>
 
 <div class="schedule-fields">
 <div>
@@ -107,13 +149,18 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 </div>
 
+<label class="switch-label" style="margin-top:15px">
+ <input type="checkbox" id="newPresetWaitEnabled">
+ <span>個別の待機時間を使用する</span>
+</label>
+
 <button class="add" id="addSchedule">＋ プリセットを保存</button>
-<p class="muted">保存した直後は自動開始OFFになります。</p>
+<p class="muted">個別待機時間がOFFの場合は0分です。一律5分がONの場合は、個別設定にかかわらず5分になります。保存直後は自動開始OFFです。</p>
 </div>
 
 <div class="panel">
 <div class="section-title">保存済みプリセット</div>
-<p class="muted">自動開始をONにすると、待機時間が終わった時点で時計の表示が始まり、指定時刻に計測を開始します。</p>
+<p class="muted">自動開始をONにすると、適用される待機時間が終わった時点で時計の表示が始まり、指定時刻に計測を開始します。</p>
 <div id="scheduleList"></div>
 </div>
 </div>
@@ -180,6 +227,11 @@ const compact=s=>{
  return (s>=3600?Math.floor(s/3600)+":":"")+pad(Math.floor(s%3600/60))+":"+pad(s%60);
 };
 
+const subjects={
+ "共通テスト":["公共倫理","国語","リーディング","リスニング","理科①","理科②","数学①","数学②","情報"],
+ "阪大":["英語","理科","数学"]
+};
+
 let base=0;
 let clockBase=0;
 let limit=0;
@@ -192,6 +244,8 @@ let running=false;
 let scheduleTimer=null;
 let schedules=[];
 let scheduleId=0;
+let uniformWait=false;
+let selectedVirtualPreset=null;
 
 function show(id){
  ["setup","running","result"].forEach(x=>
@@ -212,15 +266,41 @@ function saveSchedules(){
  try{localStorage.setItem("examTimerSchedules",JSON.stringify(schedules));}catch(e){}
 }
 
+function saveUniformWait(){
+ try{localStorage.setItem("examTimerUniformWait",uniformWait?"1":"0");}catch(e){}
+}
+
+function loadUniformWait(){
+ try{
+  uniformWait=localStorage.getItem("examTimerUniformWait")==="1";
+ }catch(e){
+  uniformWait=false;
+ }
+ $("uniformWait").checked=uniformWait;
+ updateUniformWaitText();
+}
+
+function updateUniformWaitText(){
+ $("uniformWaitText").textContent=uniformWait?"ON":"OFF";
+}
+
+function effectiveWait(s){
+ if(uniformWait)return 5;
+ return s.waitEnabled?s.wait:0;
+}
+
 function loadSchedules(){
  try{
   const data=JSON.parse(localStorage.getItem("examTimerSchedules")||"null");
   if(Array.isArray(data)){
    schedules=data.map((s,i)=>({
     id:Number(s.id)||i+1,
-    name:typeof s.name==="string"?s.name:"",
+    category:subjects[s.category]?s.category:"",
+    subject:subjects[s.category]&&subjects[s.category].includes(s.subject)?s.subject:"",
+    legacyName:typeof s.name==="string"?s.name:"",
     time:/^\d{2}:\d{2}$/.test(s.time)?s.time:"09:00",
     wait:Math.min(1440,Math.max(0,Number(s.wait)||0)),
+    waitEnabled:typeof s.waitEnabled==="boolean"?s.waitEnabled:(Number(s.wait)>0),
     minutes:Math.min(1440,Math.max(1,Number(s.minutes)||80)),
     enabled:!!s.enabled
    }));
@@ -230,7 +310,45 @@ function loadSchedules(){
 }
 
 function presetTitle(s){
- return s.name.trim()||`${s.time}開始・待機${s.wait}分・${s.minutes}分`;
+ if(s.category&&s.subject)return s.category+"・"+s.subject;
+ return s.legacyName||"未分類のプリセット";
+}
+
+function fillSubjectSelect(select,category,selected=""){
+ select.replaceChildren();
+ (subjects[category]||[]).forEach(subject=>{
+  const option=document.createElement("option");
+  option.value=subject;
+  option.textContent=subject;
+  select.appendChild(option);
+ });
+ if(selected&&(subjects[category]||[]).includes(selected)){
+  select.value=selected;
+ }
+}
+
+function renderVirtualPresets(){
+ const select=$("virtualPreset");
+ const current=select.value;
+ select.replaceChildren();
+
+ const first=document.createElement("option");
+ first.value="";
+ first.textContent="手動で設定する";
+ select.appendChild(first);
+
+ schedules.forEach(s=>{
+  const option=document.createElement("option");
+  option.value=String(s.id);
+  option.textContent=presetTitle(s);
+  select.appendChild(option);
+ });
+
+ if(schedules.some(s=>String(s.id)===current)){
+  select.value=current;
+ }else{
+  select.value="";
+ }
 }
 
 function renderSchedules(){
@@ -242,6 +360,7 @@ function renderSchedules(){
   empty.className="empty-message";
   empty.textContent="保存済みプリセットはありません。";
   list.appendChild(empty);
+  renderVirtualPresets();
   return;
  }
 
@@ -253,14 +372,24 @@ function renderSchedules(){
   title.className="preset-name";
   title.textContent=presetTitle(s);
 
-  const nameLabel=document.createElement("label");
-  nameLabel.textContent="プリセット名（任意）";
-  const nameInput=document.createElement("input");
-  nameInput.type="text";
-  nameInput.maxLength=30;
-  nameInput.value=s.name;
-  nameInput.placeholder="プリセット名";
-  nameLabel.appendChild(nameInput);
+  const categoryLabel=document.createElement("label");
+  categoryLabel.textContent="分類名";
+  const categorySelect=document.createElement("select");
+  ["共通テスト","阪大"].forEach(category=>{
+   const option=document.createElement("option");
+   option.value=category;
+   option.textContent=category;
+   categorySelect.appendChild(option);
+  });
+  if(s.category)categorySelect.value=s.category;
+  else categorySelect.value="共通テスト";
+  categoryLabel.appendChild(categorySelect);
+
+  const subjectLabel=document.createElement("label");
+  subjectLabel.textContent="科目名";
+  const subjectSelect=document.createElement("select");
+  fillSubjectSelect(subjectSelect,categorySelect.value,s.subject);
+  subjectLabel.appendChild(subjectSelect);
 
   const fields=document.createElement("div");
   fields.className="schedule-fields";
@@ -298,6 +427,16 @@ function renderSchedules(){
 
   fields.append(timeBox,waitBox,limitBox);
 
+  const individualLabel=document.createElement("label");
+  individualLabel.className="switch-label";
+  individualLabel.style.marginTop="13px";
+  const individualCheckbox=document.createElement("input");
+  individualCheckbox.type="checkbox";
+  individualCheckbox.checked=s.waitEnabled;
+  const individualText=document.createElement("span");
+  individualText.textContent="個別の待機時間を使用する";
+  individualLabel.append(individualCheckbox,individualText);
+
   const bottom=document.createElement("div");
   bottom.className="schedule-bottom";
 
@@ -315,18 +454,41 @@ function renderSchedules(){
   remove.textContent="削除";
 
   bottom.append(enableLabel,remove);
-  card.append(title,nameLabel,fields,bottom);
+  card.append(title,categoryLabel,subjectLabel,fields,individualLabel,bottom);
+
+  if(!s.category||!s.subject){
+   const note=document.createElement("div");
+   note.className="legacy-note";
+   note.textContent="旧形式のプリセットです。分類名と科目名を選択して更新してください。";
+   card.appendChild(note);
+  }
+
   list.appendChild(card);
 
-  nameInput.onchange=()=>{
-   s.name=nameInput.value.trim();
+  categorySelect.onchange=()=>{
+   s.category=categorySelect.value;
+   s.subject="";
+   fillSubjectSelect(subjectSelect,s.category);
+   s.subject=subjectSelect.value;
    title.textContent=presetTitle(s);
    saveSchedules();
+   renderVirtualPresets();
+  };
+
+  subjectSelect.onchange=()=>{
+   s.subject=subjectSelect.value;
+   s.legacyName="";
+   title.textContent=presetTitle(s);
+   saveSchedules();
+   renderVirtualPresets();
   };
 
   timeInput.onchange=()=>{
+   if(!timeInput.value){
+    timeInput.value=s.time;
+    return;
+   }
    s.time=timeInput.value;
-   title.textContent=presetTitle(s);
    saveSchedules();
   };
 
@@ -334,7 +496,6 @@ function renderSchedules(){
    const n=Number(waitInput.value);
    if(Number.isInteger(n)&&n>=0&&n<=1440){
     s.wait=n;
-    title.textContent=presetTitle(s);
     saveSchedules();
    }else{
     waitInput.value=s.wait;
@@ -345,11 +506,15 @@ function renderSchedules(){
    const n=Number(limitInput.value);
    if(Number.isInteger(n)&&n>=1&&n<=1440){
     s.minutes=n;
-    title.textContent=presetTitle(s);
     saveSchedules();
    }else{
     limitInput.value=s.minutes;
    }
+  };
+
+  individualCheckbox.onchange=()=>{
+   s.waitEnabled=individualCheckbox.checked;
+   saveSchedules();
   };
 
   checkbox.onchange=()=>{
@@ -359,30 +524,47 @@ function renderSchedules(){
 
   remove.onclick=()=>{
    schedules=schedules.filter(x=>x.id!==s.id);
+   if(selectedVirtualPreset===s.id){
+    selectedVirtualPreset=null;
+    $("virtualPreset").value="";
+   }
    renderSchedules();
    saveSchedules();
   };
  });
+
+ renderVirtualPresets();
 }
 
+$("newPresetCategory").onchange=()=>{
+ fillSubjectSelect($("newPresetSubject"),$("newPresetCategory").value);
+};
+
+fillSubjectSelect($("newPresetSubject"),$("newPresetCategory").value);
+
 $("addSchedule").onclick=()=>{
- const name=$("newPresetName").value.trim();
+ const category=$("newPresetCategory").value;
+ const subject=$("newPresetSubject").value;
  const time=$("newPresetTime").value;
  const wait=Number($("newPresetWait").value);
+ const waitEnabled=$("newPresetWaitEnabled").checked;
  const minutes=Number($("newPresetMinutes").value);
 
- if(!time||
+ if(!category||!subject||!time||
     !Number.isInteger(wait)||wait<0||wait>1440||
     !Number.isInteger(minutes)||minutes<1||minutes>1440){
-  $("error").textContent="開始時刻、0〜1440分の待機時間、1〜1440分の制限時間を設定してください。";
+  $("error").textContent="分類名・科目名・開始時刻・待機時間・制限時間を正しく設定してください。";
   return;
  }
 
  schedules.push({
   id:++scheduleId,
-  name:name,
+  category:category,
+  subject:subject,
+  legacyName:"",
   time:time,
   wait:wait,
+  waitEnabled:waitEnabled,
   minutes:minutes,
   enabled:false
  });
@@ -390,14 +572,48 @@ $("addSchedule").onclick=()=>{
  saveSchedules();
  renderSchedules();
 
- $("newPresetName").value="";
+ $("newPresetCategory").value="共通テスト";
+ fillSubjectSelect($("newPresetSubject"),"共通テスト");
  $("newPresetTime").value="09:00";
  $("newPresetWait").value="0";
+ $("newPresetWaitEnabled").checked=false;
  $("newPresetMinutes").value="80";
  $("error").textContent="";
 };
 
+$("uniformWait").onchange=()=>{
+ uniformWait=$("uniformWait").checked;
+ saveUniformWait();
+ updateUniformWaitText();
+
+ const selected=schedules.find(s=>s.id===selectedVirtualPreset);
+ if(selected){
+  $("virtualWait").value=effectiveWait(selected);
+  $("virtualPresetInfo").textContent=
+   "適用中の待機時間："+effectiveWait(selected)+"分";
+ }
+};
+
+$("virtualPreset").onchange=()=>{
+ const id=Number($("virtualPreset").value);
+ const s=schedules.find(x=>x.id===id);
+
+ if(!s){
+  selectedVirtualPreset=null;
+  $("virtualPresetInfo").textContent="手動で設定できます。";
+  return;
+ }
+
+ selectedVirtualPreset=s.id;
+ $("virtualStart").value=s.time;
+ $("virtualWait").value=effectiveWait(s);
+ $("virtualLimit").value=s.minutes;
+ $("virtualPresetInfo").textContent=
+  "適用中の待機時間："+effectiveWait(s)+"分（プリセット自体は変更されません）";
+};
+
 loadSchedules();
+loadUniformWait();
 renderSchedules();
 
 // 時計の目盛り
@@ -447,20 +663,17 @@ function updateClock(t){
  $("second").setAttribute("transform","rotate("+(sec*6)+" 150 150)");
 }
 
-// 制限時間到達時の音声通知
 function announceLimit(){
  if(!("speechSynthesis" in window)||
     !("SpeechSynthesisUtterance" in window))return;
 
  try{
   window.speechSynthesis.cancel();
-
   const utterance=new SpeechSynthesisUtterance("制限時間に到達しました");
   utterance.lang="ja-JP";
   utterance.rate=1;
   utterance.pitch=1;
   utterance.volume=1;
-
   window.speechSynthesis.speak(utterance);
  }catch(e){
   console.log("音声通知を利用できませんでした。",e);
@@ -473,11 +686,9 @@ function update(){
  const now=Date.now();
  const t=elapsed();
 
- // 時計は待機中も進める
  updateClock(mode==="virtual"?clockElapsed():t);
  $("elapsed").textContent=fmt(t);
 
- // 計測開始時刻に達するまでは計測しない
  if(now<base){
   $("status").textContent="計測開始前";
   $("lapBtn").disabled=true;
@@ -493,11 +704,9 @@ function update(){
 
   if(!alerted){
    alerted=true;
-
    if(navigator.vibrate){
     navigator.vibrate([300,150,300,150,300]);
    }
-
    announceLimit();
   }
  }else{
@@ -588,8 +797,8 @@ function checkSchedules(){
   const [h,m]=s.time.split(":").map(Number);
   const scheduled=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0,0);
 
-  // 待機時間分だけ前倒しして時計表示を開始する
-  const clockStart=new Date(scheduled.getTime()-s.wait*60*1000);
+  const wait=effectiveWait(s);
+  const clockStart=new Date(scheduled.getTime()-wait*60*1000);
   const delay=now.getTime()-clockStart.getTime();
 
   if(delay>=0&&delay<60000){
