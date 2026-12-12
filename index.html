@@ -22,7 +22,7 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 .row{display:flex;gap:10px;margin-top:14px}
 .row button{flex:1;min-width:0}
 .hidden{display:none!important}
-.clock{display:block;width:min(82vw,330px);margin:5px auto}
+.clock{display:block;width:min(76vw,310px);margin:5px auto}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
 .stat{background:#f6f6f4;border-radius:12px;padding:13px 5px;min-width:0}
 .stat small{display:block;color:#777;margin-bottom:5px}
@@ -88,7 +88,7 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 <svg class="clock" viewBox="0 0 300 300" aria-label="アナログ時計">
 <circle cx="150" cy="150" r="140" fill="white" stroke="#aaa" stroke-width="2"/>
 <g id="ticks"></g>
-<g id="numbers" fill="#222" font-size="15" text-anchor="middle" dominant-baseline="middle"></g>
+<g id="numbers" fill="#222" font-size="17" text-anchor="middle" dominant-baseline="middle"></g>
 <line id="hour" x1="150" y1="150" x2="150" y2="88" stroke="#222" stroke-width="7" stroke-linecap="round"/>
 <line id="minute" x1="150" y1="150" x2="150" y2="48" stroke="#222" stroke-width="4" stroke-linecap="round"/>
 <line id="second" x1="150" y1="165" x2="150" y2="35" stroke="#d45b43" stroke-width="2" stroke-linecap="round"/>
@@ -170,7 +170,6 @@ function setTab(which){
 $("virtualTab").onclick=()=>setTab("virtual");
 $("realTab").onclick=()=>setTab("real");
 
-// スケジュールの保存
 function saveSchedules(){
  try{localStorage.setItem("examTimerSchedules",JSON.stringify(schedules));}catch(e){}
 }
@@ -289,7 +288,7 @@ $("addSchedule").onclick=()=>{
 loadSchedules();
 renderSchedules();
 
-// アナログ時計の目盛り
+// 時計の目盛り
 for(let i=0;i<60;i++){
  const a=i*Math.PI/30;
  const major=i%5===0;
@@ -302,6 +301,8 @@ for(let i=0;i<60;i++){
  line.setAttribute("stroke-width",major?2:1);
  $("ticks").appendChild(line);
 }
+
+// 時計の数字
 for(let i=1;i<=12;i++){
  const a=i*Math.PI/6;
  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
@@ -320,7 +321,6 @@ function elapsed(){
 }
 
 function updateClock(t){
- // 現在時刻モードは実際の時計、仮想時刻モードは設定時刻を表示
  const d=mode==="real"?new Date():virtualDate(t);
  const sec=d.getSeconds()+d.getMilliseconds()/1000;
  const min=d.getMinutes()+sec/60;
@@ -373,7 +373,6 @@ function startTimer(which,duration,startTimestamp){
  timer=setInterval(update,100);
 }
 
-// 仮想時刻で開始
 $("virtualStartBtn").onclick=()=>{
  const value=$("virtualStart").value;
  const n=Number($("virtualLimit").value);
@@ -393,7 +392,6 @@ $("virtualStartBtn").onclick=()=>{
  update();
 };
 
-// スケジュール自動開始
 function checkSchedules(){
  if(running)return;
 
@@ -410,17 +408,14 @@ function checkSchedules(){
   const scheduled=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0,0);
   const delay=now.getTime()-scheduled.getTime();
 
-  // 指定時刻から60秒以内なら開始。長時間遅れての開始はしない。
   if(delay>=0&&delay<60000){
    try{sessionStorage.setItem(key,"1");}catch(e){}
    startTimer("real",s.minutes,scheduled.getTime());
-   $("msg3")?.remove();
    break;
   }
  }
 }
 
-// ラップ記録
 $("lapBtn").onclick=()=>{
  if(!running)return;
  const t=elapsed();
@@ -436,7 +431,6 @@ $("lapBtn").onclick=()=>{
  $("lapCount").textContent=laps.length;
 };
 
-// 終了・結果表示
 $("finishBtn").onclick=()=>{
  if(!running)return;
  running=false;
@@ -490,7 +484,6 @@ $("finishBtn").onclick=()=>{
 
  if(!marker&&limit<=t)addMarker();
 
- // 最後のラップから終了まで
  const last=laps.length?laps[laps.length-1].t:0;
  const finalSplit=t-last;
  const finalDate=mode==="real"?new Date():virtualDate(t);
@@ -526,7 +519,6 @@ $("finishBtn").onclick=()=>{
  show("result");
 };
 
-// 設定画面に戻る
 $("again").onclick=()=>{
  clearInterval(timer);
  running=false;
@@ -534,11 +526,9 @@ $("again").onclick=()=>{
  show("setup");
 };
 
-// スケジュール確認はページを開いている間に行う
 checkSchedules();
 scheduleTimer=setInterval(checkSchedules,500);
 
-// 画面に戻ったときも確認
 document.addEventListener("visibilitychange",()=>{
  if(!document.hidden){
   if(running)update();
