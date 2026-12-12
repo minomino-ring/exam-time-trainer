@@ -27,7 +27,9 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 .stat small{display:block;color:#777;margin-bottom:5px}
 .stat strong{font-size:20px;font-variant-numeric:tabular-nums}
 .status{text-align:center;font-weight:650;margin:15px 0;color:#333}
-.lap{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid #eee;font-size:14px}
+.lap{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 2px;border-bottom:1px solid #eee;font-size:14px}
+.lap-info{display:flex;flex-direction:column;gap:4px}
+.lap-time{text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.6}
 .muted{color:#777;font-size:12px}
 .alert{background:#fff0e9;color:#a43b16;border-radius:12px;padding:13px;text-align:center;font-weight:700;margin:12px 0}
 </style>
@@ -84,6 +86,10 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 </div>
 <div class="panel">
 <strong>ラップ一覧</strong>
+<div class="muted" style="display:flex;justify-content:space-between;margin-top:12px">
+<span>ラップ・仮想時刻</span>
+<span style="text-align:right">区間時間 / 累計時間</span>
+</div>
 <div id="lapList"></div>
 </div>
 <button class="primary" id="again">新しい計測</button>
@@ -93,114 +99,185 @@ button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;c
 <script>
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,"0");
+
 const fmt=s=>{
  s=Math.max(0,Math.floor(s));
  return pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60);
 };
+
 const compact=s=>{
  s=Math.max(0,Math.floor(s));
  return (s>=3600?Math.floor(s/3600)+":":"")+pad(Math.floor(s%3600/60))+":"+pad(s%60);
 };
-let base=0,limit=0,startDate=null,laps=[],timer=null,alerted=false;
+
+let base=0;
+let limit=0;
+let startDate=null;
+let laps=[];
+let timer=null;
+let alerted=false;
 
 function show(id){
- ["setup","running","result"].forEach(x=>$(x).classList.toggle("hidden",x!==id));
+ ["setup","running","result"].forEach(x=>
+  $(x).classList.toggle("hidden",x!==id)
+ );
 }
+
 function setNow(){
  const d=new Date();
  $("start").value=pad(d.getHours())+":"+pad(d.getMinutes());
 }
 $("setNow").onclick=setNow;
 
-// 時計の目盛りと数字
+// 時計の目盛り
 for(let i=0;i<60;i++){
- const a=i*Math.PI/30,major=i%5===0;
+ const a=i*Math.PI/30;
+ const major=i%5===0;
  const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+
  line.setAttribute("x1",150+Math.sin(a)*(major?119:126));
  line.setAttribute("y1",150-Math.cos(a)*(major?119:126));
  line.setAttribute("x2",150+Math.sin(a)*(major?132:130));
  line.setAttribute("y2",150-Math.cos(a)*(major?132:130));
  line.setAttribute("stroke","#555");
  line.setAttribute("stroke-width",major?2:1);
+
  $("ticks").appendChild(line);
 }
+
+// 時計の数字
 for(let i=1;i<=12;i++){
  const a=i*Math.PI/6;
  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
+
  t.setAttribute("x",150+Math.sin(a)*105);
  t.setAttribute("y",150-Math.cos(a)*105);
  t.textContent=i;
+
  $("numbers").appendChild(t);
 }
 
 function virtualDate(seconds){
  return new Date(startDate.getTime()+seconds*1000);
 }
+
 function elapsed(){
  return (Date.now()-base)/1000;
 }
+
+// アナログ時計の更新
 function updateClock(t){
  const d=virtualDate(t);
+
  const sec=d.getSeconds()+d.getMilliseconds()/1000;
  const min=d.getMinutes()+sec/60;
  const hr=(d.getHours()%12)+min/60;
+
  $("hour").setAttribute("transform","rotate("+(hr*30)+" 150 150)");
  $("minute").setAttribute("transform","rotate("+(min*6)+" 150 150)");
  $("second").setAttribute("transform","rotate("+(sec*6)+" 150 150)");
 }
+
+// 画面の更新
 function update(){
  const t=elapsed();
+
  updateClock(t);
  $("elapsed").textContent=fmt(t);
+
  if(t>=limit){
   $("status").textContent="制限時間超過 +"+compact(t-limit);
   $("alert").classList.remove("hidden");
+
   if(!alerted){
    alerted=true;
-   // 対応環境では振動を要求する。iOS Safariでは動作しない場合があります。
-   if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]);
+
+   // 対応環境では振動を要求する
+   if(navigator.vibrate){
+    navigator.vibrate([300,150,300,150,300]);
+   }
   }
  }else{
   $("status").textContent="制限時間まで "+fmt(limit-t);
  }
 }
+
+// 計測開始
 $("startBtn").onclick=()=>{
  const value=$("start").value;
  const n=Number($("limit").value);
+
  if(!value||!Number.isInteger(n)||n<1||n>1440){
   $("error").textContent="開始時刻と1〜1440分の制限時間を設定してください。";
   return;
  }
+
  const [h,m]=value.split(":").map(Number);
+
  startDate=new Date();
  startDate.setHours(h,m,0,0);
+
  limit=n*60;
  base=Date.now();
  laps=[];
  alerted=false;
+
  const deadline=new Date(startDate.getTime()+limit*1000);
- $("deadline").textContent=pad(deadline.getHours())+":"+pad(deadline.getMinutes());
+
+ $("deadline").textContent=
+  pad(deadline.getHours())+":"+pad(deadline.getMinutes());
+
  $("lapCount").textContent="0";
  $("alert").classList.add("hidden");
+
  show("running");
  update();
+
  clearInterval(timer);
  timer=setInterval(update,100);
 };
+
+// ラップ記録
 $("lapBtn").onclick=()=>{
- const t=elapsed(),d=virtualDate(t);
- laps.push({t,clock:pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())});
+ const t=elapsed();
+ const d=virtualDate(t);
+
+ // 前回のラップ時刻。最初のラップなら計測開始時刻を基準にする
+ const previous=laps.length?laps[laps.length-1].t:0;
+
+ // 今回の区間時間と累計時間を保存
+ laps.push({
+  t:t,
+  split:t-previous,
+  clock:
+   pad(d.getHours())+":"+
+   pad(d.getMinutes())+":"+
+   pad(d.getSeconds())
+ });
+
  $("lapCount").textContent=laps.length;
 };
+
+// 計測終了・結果表示
 $("finishBtn").onclick=()=>{
  clearInterval(timer);
- const t=elapsed(),diff=t-limit;
+
+ const t=elapsed();
+ const diff=t-limit;
+
  $("total").textContent=compact(t);
  $("limitResult").textContent=compact(limit);
- $("difference").textContent=diff>=0?"超過 +"+compact(diff):"残り "+compact(-diff);
+
+ $("difference").textContent=
+  diff>=0
+   ?"超過 +"+compact(diff)
+   :"残り "+compact(-diff);
+
  const list=$("lapList");
  list.replaceChildren();
+
  let marker=false;
+
  function addMarker(){
   const p=document.createElement("div");
   p.className="alert";
@@ -208,26 +285,89 @@ $("finishBtn").onclick=()=>{
   list.appendChild(p);
   marker=true;
  }
+
+ // 各ラップを表示
  laps.forEach((lap,i)=>{
-  if(!marker&&limit<=lap.t)addMarker();
+  if(!marker&&limit<=lap.t){
+   addMarker();
+  }
+
   const row=document.createElement("div");
   row.className="lap";
-  const left=document.createElement("span");
-  left.textContent="Lap "+(i+1)+"　"+lap.clock;
-  const right=document.createElement("strong");
-  right.textContent=compact(lap.t);
+
+  const left=document.createElement("div");
+  left.className="lap-info";
+
+  const title=document.createElement("strong");
+  title.textContent="Lap "+(i+1);
+
+  const clock=document.createElement("span");
+  clock.className="muted";
+  clock.textContent=lap.clock;
+
+  left.append(title,clock);
+
+  const right=document.createElement("div");
+  right.className="lap-time";
+
+  right.innerHTML=
+   "<span>区間 "+compact(lap.split)+"</span>"+
+   "<br><strong>累計 "+compact(lap.t)+"</strong>";
+
   row.append(left,right);
   list.appendChild(row);
  });
- if(!marker&&limit<=t)addMarker();
+
+ // 制限時間到達位置
+ if(!marker&&limit<=t){
+  addMarker();
+ }
+
+ // 最後のラップから終了までの時間
+ const last=laps.length?laps[laps.length-1].t:0;
+ const finalSplit=t-last;
+
+ const finalRow=document.createElement("div");
+ finalRow.className="lap";
+
+ const finalLeft=document.createElement("div");
+ finalLeft.className="lap-info";
+
+ const finalTitle=document.createElement("strong");
+ finalTitle.textContent="終了";
+
+ const finalClock=document.createElement("span");
+ finalClock.className="muted";
+
+ const endDate=virtualDate(t);
+ finalClock.textContent=
+  pad(endDate.getHours())+":"+
+  pad(endDate.getMinutes())+":"+
+  pad(endDate.getSeconds());
+
+ finalLeft.append(finalTitle,finalClock);
+
+ const finalRight=document.createElement("div");
+ finalRight.className="lap-time";
+
+ finalRight.innerHTML=
+  "<span>区間 "+compact(finalSplit)+"</span>"+
+  "<br><strong>累計 "+compact(t)+"</strong>";
+
+ finalRow.append(finalLeft,finalRight);
+ list.appendChild(finalRow);
+
  if(t<limit){
   const p=document.createElement("p");
   p.className="muted";
   p.textContent="制限時間前に終了しました。";
   list.appendChild(p);
  }
+
  show("result");
 };
+
+// 新しい計測
 $("again").onclick=()=>{
  clearInterval(timer);
  $("error").textContent="";
@@ -235,8 +375,12 @@ $("again").onclick=()=>{
  $("limit").value=80;
  show("setup");
 };
+
+// 別画面から戻ったときも表示を更新
 document.addEventListener("visibilitychange",()=>{
- if(!document.hidden&&!$("running").classList.contains("hidden"))update();
+ if(!document.hidden&&!$("running").classList.contains("hidden")){
+  update();
+ }
 });
 </script>
 </body>
