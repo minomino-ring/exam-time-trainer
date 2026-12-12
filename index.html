@@ -31,7 +31,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .status{text-align:center;font-weight:650;margin:15px 0;color:#333}
 .lap{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 2px;border-bottom:1px solid #eee;font-size:14px}
 .lap-info{display:flex;flex-direction:column;gap:4px;min-width:0}
-.lap-time{text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.6}
+.lap-time{display:flex;align-items:center;justify-content:flex-end;gap:12px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.6;font-size:13px}
+.lap-time strong{font-size:13px}
 .muted{color:#777;font-size:12px}
 .alert{background:#fff0e9;color:#a43b16;border-radius:12px;padding:13px;text-align:center;font-weight:700;margin:12px 0}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e9e9e6;border-radius:12px;padding:4px;margin:18px 0}
@@ -48,6 +49,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .section-title{font-weight:700;font-size:16px;margin-bottom:6px}
 .preset-name{font-weight:700;font-size:16px;margin-bottom:10px}
 .empty-message{color:#888;font-size:13px;text-align:center;padding:18px 4px}
+@media(max-width:360px){
+ .lap{gap:5px}
+ .lap-time{gap:7px;font-size:12px}
+ .lap-time strong{font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -77,7 +83,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 
 <div id="realPanel" class="hidden">
-
 <div class="panel">
 <div class="section-title">プリセットの追加</div>
 <p class="muted">開始時刻と制限時間を設定して保存します。プリセット名は任意です。</p>
@@ -105,7 +110,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <p class="muted">自動開始をONにすると、指定時刻に計測を開始します。</p>
 <div id="scheduleList"></div>
 </div>
-
 </div>
 <p class="muted" id="error"></p>
 </section>
@@ -386,7 +390,6 @@ function virtualDate(seconds){
  return new Date(startDate.getTime()+seconds*1000);
 }
 
-// 計測開始時刻より前は経過時間を0秒にする
 function elapsed(){
  return Math.max(0,(Date.now()-base)/1000);
 }
@@ -404,6 +407,26 @@ function updateClock(t){
  $("hour").setAttribute("transform","rotate("+(hr*30)+" 150 150)");
  $("minute").setAttribute("transform","rotate("+(min*6)+" 150 150)");
  $("second").setAttribute("transform","rotate("+(sec*6)+" 150 150)");
+}
+
+// 制限時間到達時の音声通知
+function announceLimit(){
+ if(!("speechSynthesis" in window)||
+    !("SpeechSynthesisUtterance" in window))return;
+
+ try{
+  window.speechSynthesis.cancel();
+
+  const utterance=new SpeechSynthesisUtterance("制限時間に到達しました");
+  utterance.lang="ja-JP";
+  utterance.rate=1;
+  utterance.pitch=1;
+  utterance.volume=1;
+
+  window.speechSynthesis.speak(utterance);
+ }catch(e){
+  console.log("音声通知を利用できませんでした。",e);
+ }
 }
 
 function update(){
@@ -429,11 +452,15 @@ function update(){
  if(t>=limit){
   $("status").textContent="制限時間超過 +"+compact(t-limit);
   $("alert").classList.remove("hidden");
+
   if(!alerted){
    alerted=true;
+
    if(navigator.vibrate){
     navigator.vibrate([300,150,300,150,300]);
    }
+
+   announceLimit();
   }
  }else{
   $("status").textContent="制限時間まで "+fmt(limit-t);
@@ -443,14 +470,9 @@ function update(){
 function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockStartTimestamp=null,deadlineTimestamp=null){
  mode=which;
  limit=duration*60;
-
- // base：実際の計測開始時刻
  base=startTimestamp;
-
- // clockBase：仮想時計が動き始める実時刻
  clockBase=clockStartTimestamp===null?startTimestamp:clockStartTimestamp;
 
- // 仮想時計の最初の表示時刻
  startDate=which==="virtual"&&virtualClockStart
   ?new Date(virtualClockStart)
   :new Date(startTimestamp);
@@ -489,23 +511,16 @@ $("virtualStartBtn").onclick=()=>{
  }
 
  const [h,m]=value.split(":").map(Number);
-
- // 仮想上の試験開始時刻
  const virtualStart=new Date();
  virtualStart.setHours(h,m,0,0);
 
- // 待機開始時点の実時刻
  const launchTime=Date.now();
-
- // 実際に計測を開始する時刻
  const actualStart=launchTime+wait*60*1000;
 
- // 仮想時計は開始時刻より待機時間分だけ前から動く
  const virtualClockStart=new Date(
   virtualStart.getTime()-wait*60*1000
  );
 
- // 制限時刻は仮想上の開始時刻から制限時間後
  const virtualDeadline=virtualStart.getTime()+n*60*1000;
 
  $("error").textContent="";
@@ -605,7 +620,7 @@ $("finishBtn").onclick=()=>{
 
   const right=document.createElement("div");
   right.className="lap-time";
-  right.innerHTML="<span>区間 "+compact(lap.split)+"</span><br><strong>累計 "+compact(lap.t)+"</strong>";
+  right.innerHTML="<span>"+compact(lap.split)+"</span><span>"+compact(lap.t)+"</span>";
 
   row.append(left,right);
   list.appendChild(row);
@@ -634,7 +649,7 @@ $("finishBtn").onclick=()=>{
 
  const finalRight=document.createElement("div");
  finalRight.className="lap-time";
- finalRight.innerHTML="<span>区間 "+compact(finalSplit)+"</span><br><strong>累計 "+compact(t)+"</strong>";
+ finalRight.innerHTML="<span>"+compact(finalSplit)+"</span><span>"+compact(t)+"</span>";
 
  finalRow.append(finalLeft,finalRight);
  list.appendChild(finalRow);
