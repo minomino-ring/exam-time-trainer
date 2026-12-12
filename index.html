@@ -39,7 +39,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .tab{background:transparent;color:#555;padding:12px 5px;font-size:14px}
 .tab.active{background:white;color:#245db5;box-shadow:0 1px 4px #00000018}
 .schedule-row{background:#f7f7f5;border:1px solid #e7e7e3;border-radius:12px;padding:14px;margin:12px 0;min-width:0}
-.schedule-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.schedule-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .schedule-fields>div{min-width:0}
 .schedule-fields input{font-size:16px;padding:11px}
 .schedule-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
@@ -53,6 +53,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
  .lap{gap:5px}
  .lap-time{gap:7px;font-size:12px}
  .lap-time strong{font-size:12px}
+ .schedule-fields{gap:6px}
+ .schedule-fields input{font-size:14px;padding:10px 7px}
 }
 </style>
 </head>
@@ -64,7 +66,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <section id="setup">
 <div class="tabs">
 <button class="tab active" id="virtualTab">仮想時刻</button>
-<button class="tab" id="realTab">現在時刻</button>
+<button class="tab" id="realTab">実時刻</button>
 </div>
 
 <div id="virtualPanel">
@@ -72,7 +74,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <label for="virtualStart">開始時刻</label>
 <input id="virtualStart" type="time" value="09:00">
 
-<label for="virtualWait" style="margin-top:22px">今から何分後に開始するか</label>
+<label for="virtualWait" style="margin-top:22px">待機時間（分）</label>
 <input id="virtualWait" type="number" min="0" max="1440" value="0">
 
 <label for="virtualLimit" style="margin-top:22px">制限時間（分）</label>
@@ -85,7 +87,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div id="realPanel" class="hidden">
 <div class="panel">
 <div class="section-title">プリセットの追加</div>
-<p class="muted">開始時刻と制限時間を設定して保存します。プリセット名は任意です。</p>
+<p class="muted">開始時刻・待機時間・制限時間を設定して保存します。プリセット名は任意です。</p>
 
 <label for="newPresetName">プリセット名（任意）</label>
 <input id="newPresetName" type="text" maxlength="30" placeholder="例：英語、数学">
@@ -94,6 +96,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div>
 <label for="newPresetTime">開始時刻</label>
 <input id="newPresetTime" type="time" value="09:00">
+</div>
+<div>
+<label for="newPresetWait">待機時間（分）</label>
+<input id="newPresetWait" type="number" min="0" max="1440" value="0">
 </div>
 <div>
 <label for="newPresetMinutes">制限時間（分）</label>
@@ -107,7 +113,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div class="panel">
 <div class="section-title">保存済みプリセット</div>
-<p class="muted">自動開始をONにすると、指定時刻に計測を開始します。</p>
+<p class="muted">自動開始をONにすると、待機時間が終わった時点で時計の表示が始まり、指定時刻に計測を開始します。</p>
 <div id="scheduleList"></div>
 </div>
 </div>
@@ -214,12 +220,17 @@ function loadSchedules(){
     id:Number(s.id)||i+1,
     name:typeof s.name==="string"?s.name:"",
     time:/^\d{2}:\d{2}$/.test(s.time)?s.time:"09:00",
+    wait:Math.min(1440,Math.max(0,Number(s.wait)||0)),
     minutes:Math.min(1440,Math.max(1,Number(s.minutes)||80)),
     enabled:!!s.enabled
    }));
    scheduleId=Math.max(0,...schedules.map(s=>s.id));
   }
  }catch(e){schedules=[];}
+}
+
+function presetTitle(s){
+ return s.name.trim()||`${s.time}開始・待機${s.wait}分・${s.minutes}分`;
 }
 
 function renderSchedules(){
@@ -240,7 +251,7 @@ function renderSchedules(){
 
   const title=document.createElement("div");
   title.className="preset-name";
-  title.textContent=s.name.trim()||`${s.time}開始・${s.minutes}分`;
+  title.textContent=presetTitle(s);
 
   const nameLabel=document.createElement("label");
   nameLabel.textContent="プリセット名（任意）";
@@ -263,6 +274,17 @@ function renderSchedules(){
   timeLabel.appendChild(timeInput);
   timeBox.appendChild(timeLabel);
 
+  const waitBox=document.createElement("div");
+  const waitLabel=document.createElement("label");
+  waitLabel.textContent="待機時間（分）";
+  const waitInput=document.createElement("input");
+  waitInput.type="number";
+  waitInput.min="0";
+  waitInput.max="1440";
+  waitInput.value=s.wait;
+  waitLabel.appendChild(waitInput);
+  waitBox.appendChild(waitLabel);
+
   const limitBox=document.createElement("div");
   const limitLabel=document.createElement("label");
   limitLabel.textContent="制限時間（分）";
@@ -274,7 +296,7 @@ function renderSchedules(){
   limitLabel.appendChild(limitInput);
   limitBox.appendChild(limitLabel);
 
-  fields.append(timeBox,limitBox);
+  fields.append(timeBox,waitBox,limitBox);
 
   const bottom=document.createElement("div");
   bottom.className="schedule-bottom";
@@ -298,21 +320,32 @@ function renderSchedules(){
 
   nameInput.onchange=()=>{
    s.name=nameInput.value.trim();
-   title.textContent=s.name||`${s.time}開始・${s.minutes}分`;
+   title.textContent=presetTitle(s);
    saveSchedules();
   };
 
   timeInput.onchange=()=>{
    s.time=timeInput.value;
-   title.textContent=s.name||`${s.time}開始・${s.minutes}分`;
+   title.textContent=presetTitle(s);
    saveSchedules();
+  };
+
+  waitInput.onchange=()=>{
+   const n=Number(waitInput.value);
+   if(Number.isInteger(n)&&n>=0&&n<=1440){
+    s.wait=n;
+    title.textContent=presetTitle(s);
+    saveSchedules();
+   }else{
+    waitInput.value=s.wait;
+   }
   };
 
   limitInput.onchange=()=>{
    const n=Number(limitInput.value);
    if(Number.isInteger(n)&&n>=1&&n<=1440){
     s.minutes=n;
-    title.textContent=s.name||`${s.time}開始・${s.minutes}分`;
+    title.textContent=presetTitle(s);
     saveSchedules();
    }else{
     limitInput.value=s.minutes;
@@ -335,10 +368,13 @@ function renderSchedules(){
 $("addSchedule").onclick=()=>{
  const name=$("newPresetName").value.trim();
  const time=$("newPresetTime").value;
+ const wait=Number($("newPresetWait").value);
  const minutes=Number($("newPresetMinutes").value);
 
- if(!time||!Number.isInteger(minutes)||minutes<1||minutes>1440){
-  $("error").textContent="開始時刻と1〜1440分の制限時間を設定してください。";
+ if(!time||
+    !Number.isInteger(wait)||wait<0||wait>1440||
+    !Number.isInteger(minutes)||minutes<1||minutes>1440){
+  $("error").textContent="開始時刻、0〜1440分の待機時間、1〜1440分の制限時間を設定してください。";
   return;
  }
 
@@ -346,6 +382,7 @@ $("addSchedule").onclick=()=>{
   id:++scheduleId,
   name:name,
   time:time,
+  wait:wait,
   minutes:minutes,
   enabled:false
  });
@@ -355,6 +392,7 @@ $("addSchedule").onclick=()=>{
 
  $("newPresetName").value="";
  $("newPresetTime").value="09:00";
+ $("newPresetWait").value="0";
  $("newPresetMinutes").value="80";
  $("error").textContent="";
 };
@@ -435,7 +473,7 @@ function update(){
  const now=Date.now();
  const t=elapsed();
 
- // 仮想時計は待機中も進める
+ // 時計は待機中も進める
  updateClock(mode==="virtual"?clockElapsed():t);
  $("elapsed").textContent=fmt(t);
 
@@ -489,7 +527,7 @@ function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockSt
  $("lapCount").textContent="0";
  $("alert").classList.add("hidden");
  $("lapBtn").disabled=false;
- $("modeLabel").textContent=which==="real"?"現在時刻で計測中":"仮想時刻で計測中";
+ $("modeLabel").textContent=which==="real"?"実時刻で計測中":"仮想時刻で計測中";
 
  show("running");
  update();
@@ -549,11 +587,24 @@ function checkSchedules(){
 
   const [h,m]=s.time.split(":").map(Number);
   const scheduled=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0,0);
-  const delay=now.getTime()-scheduled.getTime();
+
+  // 待機時間分だけ前倒しして時計表示を開始する
+  const clockStart=new Date(scheduled.getTime()-s.wait*60*1000);
+  const delay=now.getTime()-clockStart.getTime();
 
   if(delay>=0&&delay<60000){
    try{sessionStorage.setItem(key,"1");}catch(e){}
-   startTimer("real",s.minutes,scheduled.getTime());
+
+   const deadline=scheduled.getTime()+s.minutes*60*1000;
+
+   startTimer(
+    "real",
+    s.minutes,
+    scheduled.getTime(),
+    null,
+    clockStart.getTime(),
+    deadline
+   );
    break;
   }
  }
