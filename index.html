@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -93,7 +94,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div id="virtualPanel">
 <div class="panel">
-
 <div class="preset-select">
  <label for="virtualPreset">プリセットから選択</label>
  <select id="virtualPreset">
@@ -123,7 +123,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div id="realPanel" class="hidden">
 <div class="panel">
 <div class="section-title">プリセットの追加</div>
-<p class="muted">分類名と科目名、開始時刻、制限時間を設定して保存します。</p>
+<p class="muted">分類名と科目名、開始時刻、待機時間、制限時間を設定して保存します。</p>
 
 <label for="newPresetCategory">分類名</label>
 <select id="newPresetCategory">
@@ -149,13 +149,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 </div>
 
-<label class="switch-label" style="margin-top:15px">
- <input type="checkbox" id="newPresetWaitEnabled">
- <span>個別の待機時間を使用する</span>
-</label>
-
 <button class="add" id="addSchedule">＋ プリセットを保存</button>
-<p class="muted">個別待機時間がOFFの場合は0分です。一律5分がONの場合は、個別設定にかかわらず5分になります。保存直後は自動開始OFFです。</p>
+<p class="muted">一律5分がONの場合、ここで設定した待機時間にかかわらず5分が適用されます。OFFにすると、ここで設定した時間が使われます。</p>
 </div>
 
 <div class="panel">
@@ -285,8 +280,7 @@ function updateUniformWaitText(){
 }
 
 function effectiveWait(s){
- if(uniformWait)return 5;
- return s.waitEnabled?s.wait:0;
+ return uniformWait?5:s.wait;
 }
 
 function loadSchedules(){
@@ -300,7 +294,6 @@ function loadSchedules(){
     legacyName:typeof s.name==="string"?s.name:"",
     time:/^\d{2}:\d{2}$/.test(s.time)?s.time:"09:00",
     wait:Math.min(1440,Math.max(0,Number(s.wait)||0)),
-    waitEnabled:typeof s.waitEnabled==="boolean"?s.waitEnabled:(Number(s.wait)>0),
     minutes:Math.min(1440,Math.max(1,Number(s.minutes)||80)),
     enabled:!!s.enabled
    }));
@@ -381,8 +374,7 @@ function renderSchedules(){
    option.textContent=category;
    categorySelect.appendChild(option);
   });
-  if(s.category)categorySelect.value=s.category;
-  else categorySelect.value="共通テスト";
+  categorySelect.value=s.category||"共通テスト";
   categoryLabel.appendChild(categorySelect);
 
   const subjectLabel=document.createElement("label");
@@ -427,16 +419,6 @@ function renderSchedules(){
 
   fields.append(timeBox,waitBox,limitBox);
 
-  const individualLabel=document.createElement("label");
-  individualLabel.className="switch-label";
-  individualLabel.style.marginTop="13px";
-  const individualCheckbox=document.createElement("input");
-  individualCheckbox.type="checkbox";
-  individualCheckbox.checked=s.waitEnabled;
-  const individualText=document.createElement("span");
-  individualText.textContent="個別の待機時間を使用する";
-  individualLabel.append(individualCheckbox,individualText);
-
   const bottom=document.createElement("div");
   bottom.className="schedule-bottom";
 
@@ -454,7 +436,7 @@ function renderSchedules(){
   remove.textContent="削除";
 
   bottom.append(enableLabel,remove);
-  card.append(title,categoryLabel,subjectLabel,fields,individualLabel,bottom);
+  card.append(title,categoryLabel,subjectLabel,fields,bottom);
 
   if(!s.category||!s.subject){
    const note=document.createElement("div");
@@ -470,6 +452,7 @@ function renderSchedules(){
    s.subject="";
    fillSubjectSelect(subjectSelect,s.category);
    s.subject=subjectSelect.value;
+   s.legacyName="";
    title.textContent=presetTitle(s);
    saveSchedules();
    renderVirtualPresets();
@@ -512,11 +495,6 @@ function renderSchedules(){
    }
   };
 
-  individualCheckbox.onchange=()=>{
-   s.waitEnabled=individualCheckbox.checked;
-   saveSchedules();
-  };
-
   checkbox.onchange=()=>{
    s.enabled=checkbox.checked;
    saveSchedules();
@@ -547,7 +525,6 @@ $("addSchedule").onclick=()=>{
  const subject=$("newPresetSubject").value;
  const time=$("newPresetTime").value;
  const wait=Number($("newPresetWait").value);
- const waitEnabled=$("newPresetWaitEnabled").checked;
  const minutes=Number($("newPresetMinutes").value);
 
  if(!category||!subject||!time||
@@ -564,7 +541,6 @@ $("addSchedule").onclick=()=>{
   legacyName:"",
   time:time,
   wait:wait,
-  waitEnabled:waitEnabled,
   minutes:minutes,
   enabled:false
  });
@@ -576,7 +552,6 @@ $("addSchedule").onclick=()=>{
  fillSubjectSelect($("newPresetSubject"),"共通テスト");
  $("newPresetTime").value="09:00";
  $("newPresetWait").value="0";
- $("newPresetWaitEnabled").checked=false;
  $("newPresetMinutes").value="80";
  $("error").textContent="";
 };
