@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -40,36 +39,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .tab{background:transparent;color:#555;padding:12px 5px;font-size:14px}
 .tab.active{background:white;color:#245db5;box-shadow:0 1px 4px #00000018}
 .schedule-row{background:#f7f7f5;border:1px solid #e7e7e3;border-radius:12px;padding:14px;margin:12px 0;min-width:0}
-
-/* 入力欄の重なり防止 */
-.schedule-fields{
- display:grid;
- grid-template-columns:minmax(0,1fr);
- gap:8px;
-}
+.schedule-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .schedule-fields>div{min-width:0;width:100%}
-.schedule-fields input,.schedule-fields select{
- display:block;
- width:100%;
- min-width:0;
- max-width:100%;
- font-size:15px;
- padding:11px 10px;
-}
-.preset-fields{
- display:grid;
- grid-template-columns:minmax(0,1fr);
- gap:8px;
-}
+.schedule-fields input,.schedule-fields select{display:block;width:100%;min-width:0;max-width:100%;font-size:15px;padding:11px 10px}
+.preset-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .preset-fields>div{min-width:0;width:100%}
-.preset-fields input{
- display:block;
- width:100%;
- min-width:0;
- max-width:100%;
- font-size:16px;
- padding:11px;
-}
+.preset-fields input{display:block;width:100%;min-width:0;max-width:100%;font-size:16px;padding:11px}
 .schedule-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
 .enable-label{display:flex;align-items:center;gap:8px;font-size:14px;margin:0}
 .remove{background:#eee;color:#777;font-size:13px;padding:8px 12px}
@@ -95,13 +70,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div class="common-setting">
  <div class="common-setting-row">
-  <span class="common-setting-title">共通設定：一律5分</span>
+  <span class="common-setting-title">共通設定：一律3分</span>
   <label class="switch-label">
    <input type="checkbox" id="uniformWait">
    <span id="uniformWaitText">OFF</span>
   </label>
  </div>
- <p class="common-description">ONにすると、すべてのプリセットの待機時間を一時的に5分にします。OFFにすると個別設定に戻ります。</p>
+ <p class="common-description">ONにすると、すべてのプリセットの待機時間を一時的に3分にします。OFFにすると個別設定に戻ります。</p>
 </div>
 
 <section id="setup">
@@ -168,7 +143,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 
 <button class="add" id="addSchedule">＋ プリセットを保存</button>
-<p class="muted">一律5分がONの場合、ここで設定した待機時間にかかわらず5分が適用されます。OFFにすると、ここで設定した時間が使われます。</p>
+<p class="muted">一律3分がONの場合、ここで設定した待機時間にかかわらず3分が適用されます。OFFにすると、ここで設定した時間が使われます。</p>
 </div>
 
 <div class="panel">
@@ -245,13 +220,14 @@ const subjects={
  "阪大":["英語","理科","数学"]
 };
 
+const OVERRUN_DELAY=10;
+
 let base=0;
 let clockBase=0;
 let limit=0;
 let startDate=null;
 let laps=[];
 let timer=null;
-let alerted=false;
 let mode="virtual";
 let running=false;
 let scheduleTimer=null;
@@ -263,6 +239,7 @@ let selectedVirtualPreset=null;
 let startAnnounced=false;
 let tenMinuteAnnounced=false;
 let endAnnounced=false;
+let overrunAnnounced=false;
 
 function show(id){
  ["setup","running","result"].forEach(x=>
@@ -302,7 +279,7 @@ function updateUniformWaitText(){
 }
 
 function effectiveWait(s){
- return uniformWait?5:s.wait;
+ return uniformWait?3:s.wait;
 }
 
 function loadSchedules(){
@@ -697,16 +674,17 @@ function announce(message){
 
 function updateAnnouncements(now){
  const deadline=base+limit*1000;
+ const overrunStart=deadline+OVERRUN_DELAY*1000;
 
  // 計測開始
- if(!startAnnounced&&now>=base&&now<deadline){
+ if(!startAnnounced&&now>=base){
   startAnnounced=true;
   announce("解答始め");
  }
 
- // 制限時間10分前（制限時間が10分以上の場合）
+ // 制限時間10分前
  const tenMinutePoint=deadline-10*60*1000;
- if(limit>=600&&!tenMinuteAnnounced&&now>=tenMinutePoint&&now<deadline){
+ if(limit>=600&&!tenMinuteAnnounced&&now>=tenMinutePoint){
   tenMinuteAnnounced=true;
   announce("試験時間はあと10分です");
  }
@@ -719,6 +697,18 @@ function updateAnnouncements(now){
    navigator.vibrate([300,150,300,150,300]);
   }
  }
+
+ // 制限時間終了10秒後：超過後の計測開始
+ if(!overrunAnnounced&&now>=overrunStart){
+  overrunAnnounced=true;
+  announce("超過後の計測を開始します");
+ }
+}
+
+// 制限時間終了から10秒後を超過計測の開始時刻とする
+function overrunElapsed(now=Date.now()){
+ const overrunStart=base+limit*1000+OVERRUN_DELAY*1000;
+ return Math.max(0,(now-overrunStart)/1000);
 }
 
 function update(){
@@ -726,6 +716,8 @@ function update(){
 
  const now=Date.now();
  const t=elapsed();
+ const deadline=base+limit*1000;
+ const overrunStart=deadline+OVERRUN_DELAY*1000;
 
  updateClock(mode==="virtual"?clockElapsed():t);
  $("elapsed").textContent=fmt(t);
@@ -741,11 +733,17 @@ function update(){
 
  $("lapBtn").disabled=false;
 
- if(t>=limit){
-  $("status").textContent="制限時間超過 +"+compact(t-limit);
+ if(now<deadline){
+  $("status").textContent="制限時間まで "+fmt((deadline-now)/1000);
+  $("alert").classList.add("hidden");
+ }else if(now<overrunStart){
+  const remaining=(overrunStart-now)/1000;
+  $("status").textContent="超過後の計測開始まで "+compact(remaining);
   $("alert").classList.remove("hidden");
  }else{
-  $("status").textContent="制限時間まで "+fmt(limit-t);
+  const overrun=overrunElapsed(now);
+  $("status").textContent="制限時間超過 +"+compact(overrun);
+  $("alert").classList.remove("hidden");
  }
 }
 
@@ -760,10 +758,10 @@ function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockSt
   :new Date(startTimestamp);
 
  laps=[];
- alerted=false;
  startAnnounced=false;
  tenMinuteAnnounced=false;
  endAnnounced=false;
+ overrunAnnounced=false;
  running=true;
 
  const deadline=new Date(
@@ -878,14 +876,22 @@ $("finishBtn").onclick=()=>{
  running=false;
  clearInterval(timer);
 
+ const now=Date.now();
  const t=elapsed();
- const diff=t-limit;
+ const deadline=base+limit*1000;
+ const overrunStart=deadline+OVERRUN_DELAY*1000;
+ const overrun=overrunElapsed(now);
 
  $("total").textContent=compact(t);
  $("limitResult").textContent=compact(limit);
- $("difference").textContent=diff>=0
-  ?"超過 +"+compact(diff)
-  :"残り "+compact(-diff);
+
+ if(now<deadline){
+  $("difference").textContent="残り "+compact((deadline-now)/1000);
+ }else if(now<overrunStart){
+  $("difference").textContent="超過計測開始前（待機中）";
+ }else{
+  $("difference").textContent="超過 +"+compact(overrun);
+ }
 
  const list=$("lapList");
  list.replaceChildren();
@@ -924,7 +930,7 @@ $("finishBtn").onclick=()=>{
   list.appendChild(row);
  });
 
- if(!marker&&limit<=t)addMarker();
+ if(!marker&&t>=limit)addMarker();
 
  const last=laps.length?laps[laps.length-1].t:0;
  const finalSplit=t-last;
@@ -957,7 +963,13 @@ $("finishBtn").onclick=()=>{
   p.className="muted";
   p.textContent="制限時間前に終了しました。";
   list.appendChild(p);
+ }else if(now<overrunStart){
+  const p=document.createElement("p");
+  p.className="muted";
+  p.textContent="制限時間終了後、超過計測が始まる前に終了しました。";
+  list.appendChild(p);
  }
+
  show("result");
 };
 
