@@ -29,6 +29,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .stat small{display:block;color:#777;margin-bottom:5px}
 .stat strong{font-size:20px;font-variant-numeric:tabular-nums}
 .status{text-align:center;font-weight:650;margin:15px 0;color:#333}
+
+/* 計測中は時間の数字を表示しない */
+#running .stats,
+#running #status{display:none}
+
 .lap{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 2px;border-bottom:1px solid #eee;font-size:14px}
 .lap-info{display:flex;flex-direction:column;gap:4px;min-width:0}
 .lap-time{display:flex;align-items:center;justify-content:flex-end;gap:12px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.6;font-size:13px}
@@ -61,6 +66,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .preset-select{margin-bottom:15px}
 .preset-select select{margin-top:7px}
 .legacy-note{font-size:11px;color:#888;margin-top:5px}
+.result-preset-name{font-size:17px;font-weight:700;margin:8px 0 18px;text-align:center}
 </style>
 </head>
 <body>
@@ -183,6 +189,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <section id="result" class="hidden">
 <div class="panel">
 <h2 style="font-size:19px">演習結果</h2>
+<p id="presetResult" class="result-preset-name"></p>
 <div class="stats">
 <div class="stat"><small>合計時間</small><strong id="total"></strong></div>
 <div class="stat"><small>制限時間</small><strong id="limitResult"></strong></div>
@@ -235,6 +242,7 @@ let schedules=[];
 let scheduleId=0;
 let uniformWait=false;
 let selectedVirtualPreset=null;
+let activePresetName="手動設定";
 
 let startAnnounced=false;
 let tenMinuteAnnounced=false;
@@ -720,7 +728,6 @@ function update(){
  const overrunStart=deadline+OVERRUN_DELAY*1000;
 
  updateClock(mode==="virtual"?clockElapsed():t);
- $("elapsed").textContent=fmt(t);
 
  updateAnnouncements(now);
 
@@ -747,11 +754,12 @@ function update(){
  }
 }
 
-function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockStartTimestamp=null,deadlineTimestamp=null){
+function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockStartTimestamp=null,deadlineTimestamp=null,presetName="手動設定"){
  mode=which;
  limit=duration*60;
  base=startTimestamp;
  clockBase=clockStartTimestamp===null?startTimestamp:clockStartTimestamp;
+ activePresetName=presetName||"手動設定";
 
  startDate=which==="virtual"&&virtualClockStart
   ?new Date(virtualClockStart)
@@ -806,6 +814,9 @@ $("virtualStartBtn").onclick=()=>{
 
  const virtualDeadline=virtualStart.getTime()+n*60*1000;
 
+ const selected=schedules.find(s=>s.id===selectedVirtualPreset);
+ const presetName=selected?presetTitle(selected):"手動設定";
+
  $("error").textContent="";
 
  startTimer(
@@ -814,7 +825,8 @@ $("virtualStartBtn").onclick=()=>{
   actualStart,
   virtualClockStart,
   launchTime,
-  virtualDeadline
+  virtualDeadline,
+  presetName
  );
 };
 
@@ -848,7 +860,8 @@ function checkSchedules(){
     scheduled.getTime(),
     null,
     clockStart.getTime(),
-    deadline
+    deadline,
+    presetTitle(s)
    );
    break;
   }
@@ -882,6 +895,7 @@ $("finishBtn").onclick=()=>{
  const overrunStart=deadline+OVERRUN_DELAY*1000;
  const overrun=overrunElapsed(now);
 
+ $("presetResult").textContent=activePresetName;
  $("total").textContent=compact(t);
  $("limitResult").textContent=compact(limit);
 
