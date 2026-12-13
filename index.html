@@ -15,6 +15,7 @@ h1{text-align:center;font-size:24px;margin:12px 0 6px}
 .panel{width:100%;min-width:0;background:white;border:1px solid #e3e3df;border-radius:16px;padding:18px;margin:14px 0}
 label{display:block;font-size:14px;font-weight:600;margin:10px 0 8px}
 input,select{display:block;width:100%;max-width:100%;min-width:0;padding:13px;border:1px solid #ccc;border-radius:10px;font-size:16px;background:white;color:#222}
+input[type="time"]{width:100%;min-width:0;max-width:100%;display:block}
 input[type="checkbox"]{appearance:auto;-webkit-appearance:auto;width:20px;height:20px;min-width:20px;padding:0;margin:0;accent-color:#2865c7}
 button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;cursor:pointer}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -41,7 +42,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .schedule-row{background:#f7f7f5;border:1px solid #e7e7e3;border-radius:12px;padding:14px;margin:12px 0;min-width:0}
 .schedule-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .schedule-fields>div{min-width:0}
-.schedule-fields input,.schedule-fields select{font-size:15px;padding:11px 7px}
+.schedule-fields input,.schedule-fields select{font-size:15px;padding:11px 7px;width:100%;min-width:0}
 .schedule-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
 .enable-label{display:flex;align-items:center;gap:8px;font-size:14px;margin:0}
 .remove{background:#eee;color:#777;font-size:13px;padding:8px 12px}
@@ -57,9 +58,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .common-description{font-size:12px;color:#777;margin:8px 0 0}
 .preset-select{margin-bottom:15px}
 .preset-select select{margin-top:7px}
-.preset-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.preset-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .preset-fields>div{min-width:0}
-.preset-fields input{font-size:16px;padding:11px}
+.preset-fields input{font-size:16px;padding:11px;width:100%;min-width:0}
 .legacy-note{font-size:11px;color:#888;margin-top:5px}
 @media(max-width:360px){
  .lap{gap:5px}
@@ -67,6 +68,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
  .lap-time strong{font-size:12px}
  .schedule-fields{gap:6px}
  .schedule-fields input,.schedule-fields select{font-size:13px;padding:10px 5px}
+ .preset-fields{gap:8px}
 }
 </style>
 </head>
@@ -241,6 +243,10 @@ let schedules=[];
 let scheduleId=0;
 let uniformWait=false;
 let selectedVirtualPreset=null;
+
+let startedAnnounced=false;
+let tenMinAnnounced=false;
+let endedAnnounced=false;
 
 function show(id){
  ["setup","running","result"].forEach(x=>
@@ -638,18 +644,35 @@ function updateClock(t){
  $("second").setAttribute("transform","rotate("+(sec*6)+" 150 150)");
 }
 
-function announceLimit(){
+// 日本語音声を選択。男性音声があれば優先する。
+function announce(message){
  if(!("speechSynthesis" in window)||
     !("SpeechSynthesisUtterance" in window))return;
 
  try{
-  window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance("制限時間に到達しました");
+  const synth=window.speechSynthesis;
+  synth.cancel();
+
+  const utterance=new SpeechSynthesisUtterance(message);
   utterance.lang="ja-JP";
   utterance.rate=1;
   utterance.pitch=1;
   utterance.volume=1;
-  window.speechSynthesis.speak(utterance);
+
+  const voices=synth.getVoices();
+  const japaneseVoices=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith("ja"));
+
+  const maleVoice=japaneseVoices.find(v=>
+   /otoya|male|男性/i.test(v.name)
+  );
+
+  if(maleVoice){
+   utterance.voice=maleVoice;
+  }else if(japaneseVoices.length){
+   utterance.voice=japaneseVoices[0];
+  }
+
+  synth.speak(utterance);
  }catch(e){
   console.log("音声通知を利用できませんでした。",e);
  }
@@ -673,20 +696,36 @@ function update(){
 
  $("lapBtn").disabled=false;
 
+ // 制限時間到達
  if(t>=limit){
   $("status").textContent="制限時間超過 +"+compact(t-limit);
   $("alert").classList.remove("hidden");
 
-  if(!alerted){
-   alerted=true;
+  if(!endedAnnounced){
+   endedAnnounced=true;
+   startedAnnounced=true;
+   tenMinAnnounced=true;
+   announce("そこまで");
    if(navigator.vibrate){
     navigator.vibrate([300,150,300,150,300]);
    }
-   announceLimit();
   }
- }else{
-  $("status").textContent="制限時間まで "+fmt(limit-t);
+  return;
  }
+
+ // 計測開始
+ if(!startedAnnounced){
+  startedAnnounced=true;
+  announce("解答、始め");
+ }
+
+ // 終了10分前（制限時間が10分を超える場合）
+ if(limit>600&&!tenMinAnnounced&&t>=limit-600){
+  tenMinAnnounced=true;
+  announce("試験時間は、あと10分です");
+ }
+
+ $("status").textContent="制限時間まで "+fmt(limit-t);
 }
 
 function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockStartTimestamp=null,deadlineTimestamp=null){
@@ -701,6 +740,9 @@ function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockSt
 
  laps=[];
  alerted=false;
+ startedAnnounced=false;
+ tenMinAnnounced=false;
+ endedAnnounced=false;
  running=true;
 
  const deadline=new Date(
