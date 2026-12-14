@@ -16,6 +16,7 @@ h1{text-align:center;font-size:24px;margin:12px 0 6px}
 label{display:block;font-size:14px;font-weight:600;margin:10px 0 8px}
 input,select{display:block;width:100%;max-width:100%;min-width:0;padding:13px;border:1px solid #ccc;border-radius:10px;font-size:16px;background:white;color:#222}
 input[type="time"],input[type="number"]{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+input[type="time"]{-webkit-appearance:none;appearance:none;padding:11px 8px}
 input[type="checkbox"]{appearance:auto;-webkit-appearance:auto;width:20px;height:20px;min-width:20px;padding:0;margin:0;accent-color:#2865c7}
 button{border:0;border-radius:11px;padding:14px;font-size:16px;font-weight:650;cursor:pointer}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -30,44 +31,27 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .stat small{display:block;color:#777;margin-bottom:5px}
 .stat strong{font-size:20px;font-variant-numeric:tabular-nums}
 .status{text-align:center;font-weight:650;margin:15px 0;color:#333}
-
-/* 計測中は時間の数字を表示しない */
 #running .stats,
 #running #status{display:none}
-
 .lap{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 2px;border-bottom:1px solid #eee;font-size:14px}
 .lap-info{display:flex;flex-direction:column;gap:4px;min-width:0}
 .lap-time{display:flex;align-items:center;justify-content:flex-end;gap:12px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.6;font-size:13px}
 .lap-time strong{font-size:13px}
 .muted{color:#777;font-size:12px}
 .alert{background:#fff0e9;color:#a43b16;border-radius:12px;padding:13px;text-align:center;font-weight:700;margin:12px 0}
-
-/* 制限時間到達ラップ */
-.limit-lap{
- background:#fff0e9;
- border-radius:10px;
- padding:13px 10px;
- margin:12px 0;
- color:#a43b16;
-}
-.limit-lap .muted{
- color:#a45b40;
-}
-.overrun-divider{
- border-top:2px solid #d8d8d3;
- margin:12px 0;
-}
-
+.limit-lap{background:#fff0e9;border-radius:10px;padding:13px 10px;margin:12px 0;color:#a43b16}
+.limit-lap .muted{color:#a45b40}
+.overrun-divider{border-top:2px solid #d8d8d3;margin:12px 0}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e9e9e6;border-radius:12px;padding:4px;margin:18px 0}
 .tab{background:transparent;color:#555;padding:12px 5px;font-size:14px}
 .tab.active{background:white;color:#245db5;box-shadow:0 1px 4px #00000018}
 .schedule-row{background:#f7f7f5;border:1px solid #e7e7e3;border-radius:12px;padding:14px;margin:12px 0;min-width:0}
-.schedule-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-.schedule-fields>div{min-width:0;width:100%}
-.schedule-fields input,.schedule-fields select{display:block;width:100%;min-width:0;max-width:100%;font-size:15px;padding:11px 10px}
-.preset-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-.preset-fields>div{min-width:0;width:100%}
-.preset-fields input{display:block;width:100%;min-width:0;max-width:100%;font-size:16px;padding:11px}
+.schedule-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.schedule-fields>div{min-width:0;width:100%;overflow:hidden}
+.schedule-fields input,.schedule-fields select{display:block;width:100%;min-width:0;max-width:100%;font-size:15px;padding:11px 8px}
+.preset-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.preset-fields>div{min-width:0;width:100%;overflow:hidden}
+.preset-fields input{display:block;width:100%;min-width:0;max-width:100%;font-size:16px;padding:11px 8px}
 .schedule-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
 .enable-label{display:flex;align-items:center;gap:8px;font-size:14px;margin:0}
 .remove{background:#eee;color:#777;font-size:13px;padding:8px 12px}
@@ -92,7 +76,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <h1>試験時間タイマー</h1>
 <div class="sub">試験本番の時間感覚を再現</div>
 
-<div class="common-setting">
+<div class="common-setting" id="commonSetting">
  <div class="common-setting-row">
   <span class="common-setting-title">共通設定：一律3分</span>
   <label class="switch-label">
@@ -117,7 +101,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <option value="">手動で設定する</option>
  </select>
 </div>
-
 <div class="preset-fields">
  <div>
   <label for="virtualStart">計測開始時刻</label>
@@ -128,7 +111,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <input id="virtualWait" type="number" min="0" max="1440" value="0">
  </div>
 </div>
-
 <label for="virtualLimit" style="margin-top:22px">制限時間（分）</label>
 <input id="virtualLimit" type="number" min="1" max="1440" value="80">
 <p class="muted" id="virtualPresetInfo">プリセットを選ぶと、登録した開始時刻と制限時間が読み込まれます。</p>
@@ -141,16 +123,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div class="panel">
 <div class="section-title">プリセットの追加</div>
 <p class="muted">分類名と科目名、開始時刻、待機時間、制限時間を設定して保存します。</p>
-
 <label for="newPresetCategory">分類名</label>
 <select id="newPresetCategory">
  <option value="共通テスト">共通テスト</option>
  <option value="阪大">阪大</option>
 </select>
-
 <label for="newPresetSubject">科目名</label>
 <select id="newPresetSubject"></select>
-
 <div class="schedule-fields">
 <div>
 <label for="newPresetTime">開始時刻</label>
@@ -165,7 +144,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <input id="newPresetMinutes" type="number" min="1" max="1440" value="80">
 </div>
 </div>
-
 <button class="add" id="addSchedule">＋ プリセットを保存</button>
 <p class="muted">一律3分がONの場合、ここで設定した待機時間にかかわらず3分が適用されます。OFFにすると、ここで設定した時間が使われます。</p>
 </div>
@@ -190,7 +168,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <line id="second" x1="150" y1="165" x2="150" y2="40" stroke="#d45b43" stroke-width="2" stroke-linecap="round"/>
 <circle cx="150" cy="150" r="5" fill="#d45b43"/>
 </svg>
-
 <div class="stats">
 <div class="stat"><small>経過時間</small><strong id="elapsed">00:00:00</strong></div>
 <div class="stat"><small>制限時刻</small><strong id="deadline">10:20</strong></div>
@@ -263,12 +240,14 @@ let activePresetName="手動設定";
 let startAnnounced=false;
 let tenMinuteAnnounced=false;
 let endAnnounced=false;
+let overrunAnnounced=false;
 let limitLapRecorded=false;
 
 function show(id){
  ["setup","running","result"].forEach(x=>
   $(x).classList.toggle("hidden",x!==id)
  );
+ $("commonSetting").classList.toggle("hidden",id==="running");
 }
 
 function setTab(which){
@@ -283,29 +262,22 @@ $("realTab").onclick=()=>setTab("real");
 function saveSchedules(){
  try{localStorage.setItem("examTimerSchedules",JSON.stringify(schedules));}catch(e){}
 }
-
 function saveUniformWait(){
  try{localStorage.setItem("examTimerUniformWait",uniformWait?"1":"0");}catch(e){}
 }
-
 function loadUniformWait(){
  try{
   uniformWait=localStorage.getItem("examTimerUniformWait")==="1";
- }catch(e){
-  uniformWait=false;
- }
+ }catch(e){uniformWait=false;}
  $("uniformWait").checked=uniformWait;
  updateUniformWaitText();
 }
-
 function updateUniformWaitText(){
  $("uniformWaitText").textContent=uniformWait?"ON":"OFF";
 }
-
 function effectiveWait(s){
  return uniformWait?3:s.wait;
 }
-
 function loadSchedules(){
  try{
   const data=JSON.parse(localStorage.getItem("examTimerSchedules")||"null");
@@ -324,12 +296,10 @@ function loadSchedules(){
   }
  }catch(e){schedules=[];}
 }
-
 function presetTitle(s){
  if(s.category&&s.subject)return s.category+"・"+s.subject;
  return s.legacyName||"未分類のプリセット";
 }
-
 function fillSubjectSelect(select,category,selected=""){
  select.replaceChildren();
  (subjects[category]||[]).forEach(subject=>{
@@ -338,39 +308,27 @@ function fillSubjectSelect(select,category,selected=""){
   option.textContent=subject;
   select.appendChild(option);
  });
- if(selected&&(subjects[category]||[]).includes(selected)){
-  select.value=selected;
- }
+ if(selected&&(subjects[category]||[]).includes(selected))select.value=selected;
 }
-
 function renderVirtualPresets(){
  const select=$("virtualPreset");
  const current=select.value;
  select.replaceChildren();
-
  const first=document.createElement("option");
  first.value="";
  first.textContent="手動で設定する";
  select.appendChild(first);
-
  schedules.forEach(s=>{
   const option=document.createElement("option");
   option.value=String(s.id);
   option.textContent=presetTitle(s);
   select.appendChild(option);
  });
-
- if(schedules.some(s=>String(s.id)===current)){
-  select.value=current;
- }else{
-  select.value="";
- }
+ select.value=schedules.some(s=>String(s.id)===current)?current:"";
 }
-
 function renderSchedules(){
  const list=$("scheduleList");
  list.replaceChildren();
-
  if(!schedules.length){
   const empty=document.createElement("div");
   empty.className="empty-message";
@@ -379,11 +337,9 @@ function renderSchedules(){
   renderVirtualPresets();
   return;
  }
-
  schedules.forEach(s=>{
   const card=document.createElement("div");
   card.className="schedule-row";
-
   const title=document.createElement("div");
   title.className="preset-name";
   title.textContent=presetTitle(s);
@@ -444,7 +400,6 @@ function renderSchedules(){
 
   const bottom=document.createElement("div");
   bottom.className="schedule-bottom";
-
   const enableLabel=document.createElement("label");
   enableLabel.className="enable-label";
   const checkbox=document.createElement("input");
@@ -457,7 +412,6 @@ function renderSchedules(){
   const remove=document.createElement("button");
   remove.className="remove";
   remove.textContent="削除";
-
   bottom.append(enableLabel,remove);
   card.append(title,categoryLabel,subjectLabel,fields,bottom);
 
@@ -467,7 +421,6 @@ function renderSchedules(){
    note.textContent="旧形式のプリセットです。分類名と科目名を選択して更新してください。";
    card.appendChild(note);
   }
-
   list.appendChild(card);
 
   categorySelect.onchange=()=>{
@@ -480,7 +433,6 @@ function renderSchedules(){
    saveSchedules();
    renderVirtualPresets();
   };
-
   subjectSelect.onchange=()=>{
    s.subject=subjectSelect.value;
    s.legacyName="";
@@ -488,41 +440,25 @@ function renderSchedules(){
    saveSchedules();
    renderVirtualPresets();
   };
-
   timeInput.onchange=()=>{
-   if(!timeInput.value){
-    timeInput.value=s.time;
-    return;
-   }
+   if(!timeInput.value){timeInput.value=s.time;return;}
    s.time=timeInput.value;
    saveSchedules();
   };
-
   waitInput.onchange=()=>{
    const n=Number(waitInput.value);
-   if(Number.isInteger(n)&&n>=0&&n<=1440){
-    s.wait=n;
-    saveSchedules();
-   }else{
-    waitInput.value=s.wait;
-   }
+   if(Number.isInteger(n)&&n>=0&&n<=1440){s.wait=n;saveSchedules();}
+   else waitInput.value=s.wait;
   };
-
   limitInput.onchange=()=>{
    const n=Number(limitInput.value);
-   if(Number.isInteger(n)&&n>=1&&n<=1440){
-    s.minutes=n;
-    saveSchedules();
-   }else{
-    limitInput.value=s.minutes;
-   }
+   if(Number.isInteger(n)&&n>=1&&n<=1440){s.minutes=n;saveSchedules();}
+   else limitInput.value=s.minutes;
   };
-
   checkbox.onchange=()=>{
    s.enabled=checkbox.checked;
    saveSchedules();
   };
-
   remove.onclick=()=>{
    schedules=schedules.filter(x=>x.id!==s.id);
    if(selectedVirtualPreset===s.id){
@@ -533,14 +469,12 @@ function renderSchedules(){
    saveSchedules();
   };
  });
-
  renderVirtualPresets();
 }
 
 $("newPresetCategory").onchange=()=>{
  fillSubjectSelect($("newPresetSubject"),$("newPresetCategory").value);
 };
-
 fillSubjectSelect($("newPresetSubject"),$("newPresetCategory").value);
 
 $("addSchedule").onclick=()=>{
@@ -549,28 +483,18 @@ $("addSchedule").onclick=()=>{
  const time=$("newPresetTime").value;
  const wait=Number($("newPresetWait").value);
  const minutes=Number($("newPresetMinutes").value);
-
  if(!category||!subject||!time||
     !Number.isInteger(wait)||wait<0||wait>1440||
     !Number.isInteger(minutes)||minutes<1||minutes>1440){
   $("error").textContent="分類名・科目名・開始時刻・待機時間・制限時間を正しく設定してください。";
   return;
  }
-
  schedules.push({
-  id:++scheduleId,
-  category:category,
-  subject:subject,
-  legacyName:"",
-  time:time,
-  wait:wait,
-  minutes:minutes,
-  enabled:false
+  id:++scheduleId,category,subject,legacyName:"",
+  time,wait,minutes,enabled:false
  });
-
  saveSchedules();
  renderSchedules();
-
  $("newPresetCategory").value="共通テスト";
  fillSubjectSelect($("newPresetSubject"),"共通テスト");
  $("newPresetTime").value="09:00";
@@ -583,25 +507,21 @@ $("uniformWait").onchange=()=>{
  uniformWait=$("uniformWait").checked;
  saveUniformWait();
  updateUniformWaitText();
-
  const selected=schedules.find(s=>s.id===selectedVirtualPreset);
  if(selected){
   $("virtualWait").value=effectiveWait(selected);
-  $("virtualPresetInfo").textContent=
-   "適用中の待機時間："+effectiveWait(selected)+"分";
+  $("virtualPresetInfo").textContent="適用中の待機時間："+effectiveWait(selected)+"分";
  }
 };
 
 $("virtualPreset").onchange=()=>{
  const id=Number($("virtualPreset").value);
  const s=schedules.find(x=>x.id===id);
-
  if(!s){
   selectedVirtualPreset=null;
   $("virtualPresetInfo").textContent="手動で設定できます。";
   return;
  }
-
  selectedVirtualPreset=s.id;
  $("virtualStart").value=s.time;
  $("virtualWait").value=effectiveWait(s);
@@ -614,7 +534,6 @@ loadSchedules();
 loadUniformWait();
 renderSchedules();
 
-// 時計の目盛り
 for(let i=0;i<60;i++){
  const a=i*Math.PI/30;
  const major=i%5===0;
@@ -627,8 +546,6 @@ for(let i=0;i<60;i++){
  line.setAttribute("stroke-width",major?2:1);
  $("ticks").appendChild(line);
 }
-
-// 時計の数字
 for(let i=1;i<=12;i++){
  const a=i*Math.PI/6;
  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
@@ -641,55 +558,46 @@ for(let i=1;i<=12;i++){
 function virtualDate(seconds){
  return new Date(startDate.getTime()+seconds*1000);
 }
-
-function elapsed(){
- return Math.max(0,(Date.now()-base)/1000);
+function elapsed(now=Date.now()){
+ const deadline=base+limit*1000;
+ const raw=Math.max(0,(now-base)/1000);
+ const paused=Math.min(10,Math.max(0,(now-deadline)/1000));
+ return Math.max(0,raw-paused);
 }
-
-function clockElapsed(){
- return (Date.now()-clockBase)/1000;
+function clockElapsed(now=Date.now()){
+ const raw=(now-clockBase)/1000;
+ const deadline=base+limit*1000;
+ const paused=Math.min(10,Math.max(0,(now-deadline)/1000));
+ return raw-paused;
 }
-
 function updateClock(t){
- const d=mode==="real"?new Date():virtualDate(t);
+ const d=virtualDate(t);
  const sec=d.getSeconds()+d.getMilliseconds()/1000;
  const min=d.getMinutes()+sec/60;
  const hr=(d.getHours()%12)+min/60;
-
  $("hour").setAttribute("transform","rotate("+(hr*30)+" 150 150)");
  $("minute").setAttribute("transform","rotate("+(min*6)+" 150 150)");
  $("second").setAttribute("transform","rotate("+(sec*6)+" 150 150)");
 }
 
-// 日本語音声が利用できる場合は優先する
 function getJapaneseVoice(){
  if(!("speechSynthesis" in window))return null;
-
  const voices=window.speechSynthesis.getVoices();
  const japanese=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith("ja"));
-
  const maleKeywords=["otoya","男性","male","man"];
- const male=japanese.find(v=>
-  maleKeywords.some(word=>v.name.toLowerCase().includes(word))
- );
-
+ const male=japanese.find(v=>maleKeywords.some(word=>v.name.toLowerCase().includes(word)));
  return male||japanese[0]||null;
 }
-
 function announce(message){
- if(!("speechSynthesis" in window)||
-    !("SpeechSynthesisUtterance" in window))return;
-
+ if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;
  try{
   const utterance=new SpeechSynthesisUtterance(message);
   utterance.lang="ja-JP";
   utterance.rate=1;
   utterance.pitch=0.9;
   utterance.volume=1;
-
   const voice=getJapaneseVoice();
   if(voice)utterance.voice=voice;
-
   window.speechSynthesis.speak(utterance);
  }catch(e){
   console.log("音声通知を利用できませんでした。",e);
@@ -698,62 +606,49 @@ function announce(message){
 
 function updateAnnouncements(now){
  const deadline=base+limit*1000;
-
- // 計測開始
  if(!startAnnounced&&now>=base){
   startAnnounced=true;
   announce("解答始め");
  }
-
- // 制限時間10分前
  const tenMinutePoint=deadline-10*60*1000;
  if(limit>=600&&!tenMinuteAnnounced&&now>=tenMinutePoint){
   tenMinuteAnnounced=true;
   announce("試験時間はあと10分です");
  }
-
- // 制限時間到達
  if(!endAnnounced&&now>=deadline){
   endAnnounced=true;
   announce("そこまで");
-  if(navigator.vibrate){
-   navigator.vibrate([300,150,300,150,300]);
-  }
+  if(navigator.vibrate)navigator.vibrate([300,150,300,150,300]);
+ }
+ if(!overrunAnnounced&&now>=deadline+10000){
+  overrunAnnounced=true;
+  announce("超過後の計測を開始します");
  }
 }
 
-// 制限時間到達時の自動ラップ
 function recordLimitLap(now=Date.now()){
  const deadline=base+limit*1000;
-
  if(limitLapRecorded||now<deadline)return;
-
  const previous=laps.length?laps[laps.length-1].t:0;
-
- const d=mode==="real"
-  ?new Date(deadline)
-  :virtualDate((base-clockBase)/1000+limit);
-
+ const d=virtualDate(clockElapsed(deadline));
  laps.push({
   type:"limit",
   t:limit,
   split:limit-previous,
   clock:pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())
  });
-
  limitLapRecorded=true;
  $("lapCount").textContent=laps.length;
 }
 
 function update(){
  if(!running)return;
-
  const now=Date.now();
- const t=elapsed();
+ const t=elapsed(now);
  const deadline=base+limit*1000;
+ const resumeTime=deadline+10000;
 
- updateClock(mode==="virtual"?clockElapsed():t);
-
+ updateClock(clockElapsed(now));
  updateAnnouncements(now);
 
  if(now<base){
@@ -763,19 +658,21 @@ function update(){
   return;
  }
 
- $("lapBtn").disabled=false;
-
- // 制限時間到達時に自動ラップ
- if(now>=deadline){
-  recordLimitLap(now);
- }
+ if(now>=deadline)recordLimitLap(now);
 
  if(now<deadline){
   $("status").textContent="制限時間まで "+fmt((deadline-now)/1000);
+  $("lapBtn").disabled=false;
   $("alert").classList.add("hidden");
+ }else if(now<resumeTime){
+  const remaining=Math.ceil((resumeTime-now)/1000);
+  $("status").textContent="超過時間計測開始まで "+compact(remaining);
+  $("lapBtn").disabled=true;
+  $("alert").textContent="一旦、筆記を止めてください";
+  $("alert").classList.remove("hidden");
  }else{
-  const overrun=(now-deadline)/1000;
-  $("status").textContent="制限時間超過 +"+compact(overrun);
+  $("status").textContent="制限時間超過 +"+compact(t-limit);
+  $("lapBtn").disabled=false;
   $("alert").textContent="制限時間を超過しています";
   $("alert").classList.remove("hidden");
  }
@@ -787,7 +684,6 @@ function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockSt
  base=startTimestamp;
  clockBase=clockStartTimestamp===null?startTimestamp:clockStartTimestamp;
  activePresetName=presetName||"手動設定";
-
  startDate=which==="virtual"&&virtualClockStart
   ?new Date(virtualClockStart)
   :new Date(startTimestamp);
@@ -796,13 +692,11 @@ function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockSt
  startAnnounced=false;
  tenMinuteAnnounced=false;
  endAnnounced=false;
+ overrunAnnounced=false;
  limitLapRecorded=false;
  running=true;
 
- const deadline=new Date(
-  deadlineTimestamp===null?startTimestamp+limit*1000:deadlineTimestamp
- );
-
+ const deadline=new Date(deadlineTimestamp===null?startTimestamp+limit*1000:deadlineTimestamp);
  $("deadline").textContent=pad(deadline.getHours())+":"+pad(deadline.getMinutes());
  $("lapCount").textContent="0";
  $("alert").classList.add("hidden");
@@ -811,7 +705,6 @@ function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockSt
 
  show("running");
  update();
-
  clearInterval(timer);
  timer=setInterval(update,100);
 }
@@ -820,76 +713,41 @@ $("virtualStartBtn").onclick=()=>{
  const value=$("virtualStart").value;
  const wait=Number($("virtualWait").value);
  const n=Number($("virtualLimit").value);
-
- if(!value||
-    !Number.isInteger(wait)||wait<0||wait>1440||
+ if(!value||!Number.isInteger(wait)||wait<0||wait>1440||
     !Number.isInteger(n)||n<1||n>1440){
   $("error").textContent="開始時刻、0〜1440分の待機時間、1〜1440分の制限時間を設定してください。";
   return;
  }
-
  const [h,m]=value.split(":").map(Number);
  const virtualStart=new Date();
  virtualStart.setHours(h,m,0,0);
-
  const launchTime=Date.now();
  const actualStart=launchTime+wait*60*1000;
-
- const virtualClockStart=new Date(
-  virtualStart.getTime()-wait*60*1000
- );
-
+ const virtualClockStart=new Date(virtualStart.getTime()-wait*60*1000);
  const virtualDeadline=virtualStart.getTime()+n*60*1000;
-
  const selected=schedules.find(s=>s.id===selectedVirtualPreset);
  const presetName=selected?presetTitle(selected):"手動設定";
-
  $("error").textContent="";
-
- startTimer(
-  "virtual",
-  n,
-  actualStart,
-  virtualClockStart,
-  launchTime,
-  virtualDeadline,
-  presetName
- );
+ startTimer("virtual",n,actualStart,virtualClockStart,launchTime,virtualDeadline,presetName);
 };
 
 function checkSchedules(){
  if(running)return;
-
  const now=new Date();
  const today=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
-
  for(const s of schedules){
   if(!s.enabled)continue;
-
   const key="examTimerFired_"+today+"_"+s.id;
   try{if(sessionStorage.getItem(key))continue;}catch(e){}
-
   const [h,m]=s.time.split(":").map(Number);
   const scheduled=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0,0);
-
   const wait=effectiveWait(s);
   const clockStart=new Date(scheduled.getTime()-wait*60*1000);
   const delay=now.getTime()-clockStart.getTime();
-
   if(delay>=0&&delay<60000){
    try{sessionStorage.setItem(key,"1");}catch(e){}
-
    const deadline=scheduled.getTime()+s.minutes*60*1000;
-
-   startTimer(
-    "real",
-    s.minutes,
-    scheduled.getTime(),
-    null,
-    clockStart.getTime(),
-    deadline,
-    presetTitle(s)
-   );
+   startTimer("real",s.minutes,scheduled.getTime(),null,clockStart.getTime(),deadline,presetTitle(s));
    break;
   }
  }
@@ -897,40 +755,33 @@ function checkSchedules(){
 
 $("lapBtn").onclick=()=>{
  if(!running)return;
-
  const now=Date.now();
- if(now<base)return;
+ const deadline=base+limit*1000;
+ if(now<base||now<deadline+10000)return;
 
- // 制限時間到達を先に記録
  recordLimitLap(now);
-
- const t=Math.max(0,(now-base)/1000);
- const d=mode==="real"?new Date(now):virtualDate(clockElapsed());
+ const t=elapsed(now);
+ const d=virtualDate(clockElapsed(now));
  const previous=laps.length?laps[laps.length-1].t:0;
-
  laps.push({
   type:"normal",
   t:t,
   split:t-previous,
   clock:pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())
  });
-
  $("lapCount").textContent=laps.length;
 };
 
 $("finishBtn").onclick=()=>{
  if(!running)return;
-
  const now=Date.now();
-
- // 制限時間を過ぎていれば自動ラップを記録
  recordLimitLap(now);
-
  running=false;
  clearInterval(timer);
 
- const t=Math.max(0,(now-base)/1000);
+ const t=elapsed(now);
  const deadline=base+limit*1000;
+ const resumeTime=deadline+10000;
 
  $("presetResult").textContent=activePresetName;
  $("total").textContent=compact(t);
@@ -938,24 +789,22 @@ $("finishBtn").onclick=()=>{
 
  if(now<deadline){
   $("difference").textContent="残り "+compact((deadline-now)/1000);
+ }else if(now<resumeTime){
+  $("difference").textContent="超過時間計測開始前";
  }else{
-  $("difference").textContent="超過 +"+compact((now-deadline)/1000);
+  $("difference").textContent="超過 +"+compact(t-limit);
  }
 
  const list=$("lapList");
  list.replaceChildren();
-
  let normalLapCount=0;
 
  laps.forEach(lap=>{
   const row=document.createElement("div");
   row.className="lap";
-
   const left=document.createElement("div");
   left.className="lap-info";
-
   const title=document.createElement("strong");
-
   if(lap.type==="limit"){
    title.textContent="制限時間到達";
    row.classList.add("limit-lap");
@@ -963,28 +812,21 @@ $("finishBtn").onclick=()=>{
    normalLapCount++;
    title.textContent="Lap "+normalLapCount;
   }
-
   const clock=document.createElement("span");
   clock.className="muted";
   clock.textContent=lap.clock;
-
   left.append(title,clock);
 
   const right=document.createElement("div");
   right.className="lap-time";
-
   const split=document.createElement("span");
   split.textContent=compact(lap.split);
-
   const cumulative=document.createElement("span");
   cumulative.textContent=compact(lap.t);
-
   right.append(split,cumulative);
-
   row.append(left,right);
   list.appendChild(row);
 
-  // 制限時間到達の直後に区切り線
   if(lap.type==="limit"){
    const divider=document.createElement("div");
    divider.className="overrun-divider";
@@ -992,43 +834,31 @@ $("finishBtn").onclick=()=>{
   }
  });
 
- // 終了時刻
  const last=laps.length?laps[laps.length-1].t:0;
  const finalSplit=t-last;
-
- const finalDate=mode==="real"
-  ?new Date(now)
-  :virtualDate(clockElapsed());
+ const finalDate=virtualDate(clockElapsed(now));
 
  const finalRow=document.createElement("div");
  finalRow.className="lap";
-
  const finalLeft=document.createElement("div");
  finalLeft.className="lap-info";
-
  const finalTitle=document.createElement("strong");
  finalTitle.textContent="終了";
-
  const finalClock=document.createElement("span");
  finalClock.className="muted";
  finalClock.textContent=
   pad(finalDate.getHours())+":"+
   pad(finalDate.getMinutes())+":"+
   pad(finalDate.getSeconds());
-
  finalLeft.append(finalTitle,finalClock);
 
  const finalRight=document.createElement("div");
  finalRight.className="lap-time";
-
  const finalSplitElement=document.createElement("span");
  finalSplitElement.textContent=compact(finalSplit);
-
  const finalCumulative=document.createElement("span");
  finalCumulative.textContent=compact(t);
-
  finalRight.append(finalSplitElement,finalCumulative);
-
  finalRow.append(finalLeft,finalRight);
  list.appendChild(finalRow);
 
@@ -1038,7 +868,6 @@ $("finishBtn").onclick=()=>{
   p.textContent="制限時間前に終了しました。";
   list.appendChild(p);
  }
-
  show("result");
 };
 
