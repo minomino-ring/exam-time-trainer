@@ -23,7 +23,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .row{display:flex;gap:10px;margin-top:14px}
 .row button{flex:1;min-width:0}
 .hidden{display:none!important}
-.clock{display:block;width:min(76vw,250px);margin:5px auto}
+.clock{display:block;width:min(76vw,330px);margin:5px auto}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
 .stat{background:#f6f6f4;border-radius:12px;padding:13px 5px;min-width:0}
 .stat small{display:block;color:#777;margin-bottom:5px}
@@ -166,7 +166,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <svg class="clock" viewBox="0 0 300 300" aria-label="アナログ時計">
 <circle cx="150" cy="150" r="140" fill="white" stroke="#aaa" stroke-width="2"/>
 <g id="ticks"></g>
-<g id="numbers" fill="#222" font-size="22" text-anchor="middle" dominant-baseline="middle"></g>
+<g id="numbers" fill="#222" font-size="17" text-anchor="middle" dominant-baseline="middle"></g>
 <line id="hour" x1="150" y1="150" x2="150" y2="88" stroke="#222" stroke-width="7" stroke-linecap="round"/>
 <line id="minute" x1="150" y1="150" x2="150" y2="48" stroke="#222" stroke-width="4" stroke-linecap="round"/>
 <line id="second" x1="150" y1="165" x2="150" y2="35" stroke="#d45b43" stroke-width="2" stroke-linecap="round"/>
@@ -616,8 +616,8 @@ for(let i=0;i<60;i++){
 for(let i=1;i<=12;i++){
  const a=i*Math.PI/6;
  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
- t.setAttribute("x",150+Math.sin(a)*108);
- t.setAttribute("y",150-Math.cos(a)*108);
+ t.setAttribute("x",150+Math.sin(a)*105);
+ t.setAttribute("y",150-Math.cos(a)*105);
  t.textContent=i;
  $("numbers").appendChild(t);
 }
