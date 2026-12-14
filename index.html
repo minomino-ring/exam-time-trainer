@@ -555,15 +555,57 @@ for(let i=0;i<60;i++){
  $("ticks").appendChild(line);
 }
 
-/* 文字盤の数字 */
+
+/* 文字盤の数字：実際の文字領域に基づいて配置 */
+const targetRadius=108;
+
 for(let i=1;i<=12;i++){
  const a=i*Math.PI/6;
+ const ux=Math.sin(a);
+ const uy=-Math.cos(a);
+
  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
- t.setAttribute("x",150+Math.sin(a)*104);
- t.setAttribute("y",150-Math.cos(a)*104);
+ t.setAttribute("x",0);
+ t.setAttribute("y",0);
  t.textContent=i;
+
  $("numbers").appendChild(t);
+
+ /* 数字の実際の描画領域を取得 */
+ const b=t.getBBox();
+
+ const corners=[
+  [b.x,b.y],
+  [b.x+b.width,b.y],
+  [b.x,b.y+b.height],
+  [b.x+b.width,b.y+b.height]
+ ];
+
+ /* 数字の外側の輪郭が目標半径に一致する位置を計算 */
+ const maxRadius=r=>{
+  return Math.max(...corners.map(([x,y])=>
+   Math.hypot(r*ux+x,r*uy+y)
+  ));
+ };
+
+ let low=0;
+ let high=150;
+
+ for(let j=0;j<40;j++){
+  const mid=(low+high)/2;
+  if(maxRadius(mid)>targetRadius){
+   high=mid;
+  }else{
+   low=mid;
+  }
+ }
+
+ const r=(low+high)/2;
+
+ t.setAttribute("x",150+ux*r);
+ t.setAttribute("y",150+uy*r);
 }
+
 
 function virtualDate(seconds){
  return new Date(startDate.getTime()+seconds*1000);
