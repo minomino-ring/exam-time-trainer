@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -40,6 +41,23 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .lap-time strong{font-size:13px}
 .muted{color:#777;font-size:12px}
 .alert{background:#fff0e9;color:#a43b16;border-radius:12px;padding:13px;text-align:center;font-weight:700;margin:12px 0}
+
+/* 制限時間到達ラップ */
+.limit-lap{
+ background:#fff0e9;
+ border-radius:10px;
+ padding:13px 10px;
+ margin:12px 0;
+ color:#a43b16;
+}
+.limit-lap .muted{
+ color:#a45b40;
+}
+.overrun-divider{
+ border-top:2px solid #d8d8d3;
+ margin:12px 0;
+}
+
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e9e9e6;border-radius:12px;padding:4px;margin:18px 0}
 .tab{background:transparent;color:#555;padding:12px 5px;font-size:14px}
 .tab.active{background:white;color:#245db5;box-shadow:0 1px 4px #00000018}
@@ -227,8 +245,6 @@ const subjects={
  "阪大":["英語","理科","数学"]
 };
 
-const OVERRUN_DELAY=10;
-
 let base=0;
 let clockBase=0;
 let limit=0;
@@ -247,7 +263,7 @@ let activePresetName="手動設定";
 let startAnnounced=false;
 let tenMinuteAnnounced=false;
 let endAnnounced=false;
-let overrunAnnounced=false;
+let limitLapRecorded=false;
 
 function show(id){
  ["setup","running","result"].forEach(x=>
@@ -645,7 +661,7 @@ function updateClock(t){
  $("second").setAttribute("transform","rotate("+(sec*6)+" 150 150)");
 }
 
-// 男性の日本語音声が利用できる場合は優先する
+// 日本語音声が利用できる場合は優先する
 function getJapaneseVoice(){
  if(!("speechSynthesis" in window))return null;
 
@@ -682,7 +698,6 @@ function announce(message){
 
 function updateAnnouncements(now){
  const deadline=base+limit*1000;
- const overrunStart=deadline+OVERRUN_DELAY*1000;
 
  // 計測開始
  if(!startAnnounced&&now>=base){
@@ -705,18 +720,29 @@ function updateAnnouncements(now){
    navigator.vibrate([300,150,300,150,300]);
   }
  }
-
- // 制限時間終了10秒後：超過後の計測開始
- if(!overrunAnnounced&&now>=overrunStart){
-  overrunAnnounced=true;
-  announce("超過後の計測を開始します");
- }
 }
 
-// 制限時間終了から10秒後を超過計測の開始時刻とする
-function overrunElapsed(now=Date.now()){
- const overrunStart=base+limit*1000+OVERRUN_DELAY*1000;
- return Math.max(0,(now-overrunStart)/1000);
+// 制限時間到達時の自動ラップ
+function recordLimitLap(now=Date.now()){
+ const deadline=base+limit*1000;
+
+ if(limitLapRecorded||now<deadline)return;
+
+ const previous=laps.length?laps[laps.length-1].t:0;
+
+ const d=mode==="real"
+  ?new Date(deadline)
+  :virtualDate((base-clockBase)/1000+limit);
+
+ laps.push({
+  type:"limit",
+  t:limit,
+  split:limit-previous,
+  clock:pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())
+ });
+
+ limitLapRecorded=true;
+ $("lapCount").textContent=laps.length;
 }
 
 function update(){
@@ -725,7 +751,6 @@ function update(){
  const now=Date.now();
  const t=elapsed();
  const deadline=base+limit*1000;
- const overrunStart=deadline+OVERRUN_DELAY*1000;
 
  updateClock(mode==="virtual"?clockElapsed():t);
 
@@ -740,16 +765,18 @@ function update(){
 
  $("lapBtn").disabled=false;
 
+ // 制限時間到達時に自動ラップ
+ if(now>=deadline){
+  recordLimitLap(now);
+ }
+
  if(now<deadline){
   $("status").textContent="制限時間まで "+fmt((deadline-now)/1000);
   $("alert").classList.add("hidden");
- }else if(now<overrunStart){
-  const remaining=(overrunStart-now)/1000;
-  $("status").textContent="超過後の計測開始まで "+compact(remaining);
-  $("alert").classList.remove("hidden");
  }else{
-  const overrun=overrunElapsed(now);
+  const overrun=(now-deadline)/1000;
   $("status").textContent="制限時間超過 +"+compact(overrun);
+  $("alert").textContent="制限時間を超過しています";
   $("alert").classList.remove("hidden");
  }
 }
@@ -769,7 +796,7 @@ function startTimer(which,duration,startTimestamp,virtualClockStart=null,clockSt
  startAnnounced=false;
  tenMinuteAnnounced=false;
  endAnnounced=false;
- overrunAnnounced=false;
+ limitLapRecorded=false;
  running=true;
 
  const deadline=new Date(
@@ -869,13 +896,20 @@ function checkSchedules(){
 }
 
 $("lapBtn").onclick=()=>{
- if(!running||Date.now()<base)return;
+ if(!running)return;
 
- const t=elapsed();
- const d=mode==="real"?new Date():virtualDate(clockElapsed());
+ const now=Date.now();
+ if(now<base)return;
+
+ // 制限時間到達を先に記録
+ recordLimitLap(now);
+
+ const t=Math.max(0,(now-base)/1000);
+ const d=mode==="real"?new Date(now):virtualDate(clockElapsed());
  const previous=laps.length?laps[laps.length-1].t:0;
 
  laps.push({
+  type:"normal",
   t:t,
   split:t-previous,
   clock:pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())
@@ -886,14 +920,17 @@ $("lapBtn").onclick=()=>{
 
 $("finishBtn").onclick=()=>{
  if(!running)return;
+
+ const now=Date.now();
+
+ // 制限時間を過ぎていれば自動ラップを記録
+ recordLimitLap(now);
+
  running=false;
  clearInterval(timer);
 
- const now=Date.now();
- const t=elapsed();
+ const t=Math.max(0,(now-base)/1000);
  const deadline=base+limit*1000;
- const overrunStart=deadline+OVERRUN_DELAY*1000;
- const overrun=overrunElapsed(now);
 
  $("presetResult").textContent=activePresetName;
  $("total").textContent=compact(t);
@@ -901,27 +938,16 @@ $("finishBtn").onclick=()=>{
 
  if(now<deadline){
   $("difference").textContent="残り "+compact((deadline-now)/1000);
- }else if(now<overrunStart){
-  $("difference").textContent="超過計測開始前（待機中）";
  }else{
-  $("difference").textContent="超過 +"+compact(overrun);
+  $("difference").textContent="超過 +"+compact((now-deadline)/1000);
  }
 
  const list=$("lapList");
  list.replaceChildren();
- let marker=false;
 
- function addMarker(){
-  const p=document.createElement("div");
-  p.className="alert";
-  p.textContent="→ 制限時間到達";
-  list.appendChild(p);
-  marker=true;
- }
+ let normalLapCount=0;
 
- laps.forEach((lap,i)=>{
-  if(!marker&&limit<=lap.t)addMarker();
-
+ laps.forEach(lap=>{
   const row=document.createElement("div");
   row.className="lap";
 
@@ -929,26 +955,50 @@ $("finishBtn").onclick=()=>{
   left.className="lap-info";
 
   const title=document.createElement("strong");
-  title.textContent="Lap "+(i+1);
+
+  if(lap.type==="limit"){
+   title.textContent="制限時間到達";
+   row.classList.add("limit-lap");
+  }else{
+   normalLapCount++;
+   title.textContent="Lap "+normalLapCount;
+  }
 
   const clock=document.createElement("span");
   clock.className="muted";
   clock.textContent=lap.clock;
+
   left.append(title,clock);
 
   const right=document.createElement("div");
   right.className="lap-time";
-  right.innerHTML="<span>"+compact(lap.split)+"</span><span>"+compact(lap.t)+"</span>";
+
+  const split=document.createElement("span");
+  split.textContent=compact(lap.split);
+
+  const cumulative=document.createElement("span");
+  cumulative.textContent=compact(lap.t);
+
+  right.append(split,cumulative);
 
   row.append(left,right);
   list.appendChild(row);
+
+  // 制限時間到達の直後に区切り線
+  if(lap.type==="limit"){
+   const divider=document.createElement("div");
+   divider.className="overrun-divider";
+   list.appendChild(divider);
+  }
  });
 
- if(!marker&&t>=limit)addMarker();
-
+ // 終了時刻
  const last=laps.length?laps[laps.length-1].t:0;
  const finalSplit=t-last;
- const finalDate=mode==="real"?new Date():virtualDate(clockElapsed());
+
+ const finalDate=mode==="real"
+  ?new Date(now)
+  :virtualDate(clockElapsed());
 
  const finalRow=document.createElement("div");
  finalRow.className="lap";
@@ -961,13 +1011,23 @@ $("finishBtn").onclick=()=>{
 
  const finalClock=document.createElement("span");
  finalClock.className="muted";
- finalClock.textContent=pad(finalDate.getHours())+":"+pad(finalDate.getMinutes())+":"+pad(finalDate.getSeconds());
+ finalClock.textContent=
+  pad(finalDate.getHours())+":"+
+  pad(finalDate.getMinutes())+":"+
+  pad(finalDate.getSeconds());
 
  finalLeft.append(finalTitle,finalClock);
 
  const finalRight=document.createElement("div");
  finalRight.className="lap-time";
- finalRight.innerHTML="<span>"+compact(finalSplit)+"</span><span>"+compact(t)+"</span>";
+
+ const finalSplitElement=document.createElement("span");
+ finalSplitElement.textContent=compact(finalSplit);
+
+ const finalCumulative=document.createElement("span");
+ finalCumulative.textContent=compact(t);
+
+ finalRight.append(finalSplitElement,finalCumulative);
 
  finalRow.append(finalLeft,finalRight);
  list.appendChild(finalRow);
@@ -976,11 +1036,6 @@ $("finishBtn").onclick=()=>{
   const p=document.createElement("p");
   p.className="muted";
   p.textContent="制限時間前に終了しました。";
-  list.appendChild(p);
- }else if(now<overrunStart){
-  const p=document.createElement("p");
-  p.className="muted";
-  p.textContent="制限時間終了後、超過計測が始まる前に終了しました。";
   list.appendChild(p);
  }
 
