@@ -25,7 +25,14 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .row{display:flex;gap:10px;margin-top:14px}
 .row button{flex:1;min-width:0}
 .hidden{display:none!important}
-.clock{display:block;width:min(76vw,330px);margin:5px auto}
+
+/* アナログ時計 */
+.clock{
+ display:block;
+ width:min(70vw,300px);
+ margin:5px auto;
+}
+
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
 .stat{background:#f6f6f4;border-radius:12px;padding:13px 5px;min-width:0}
 .stat small{display:block;color:#777;margin-bottom:5px}
@@ -160,12 +167,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <section id="running" class="hidden">
 <div id="modeLabel" class="sub" style="margin:8px 0">仮想時刻</div>
 <svg class="clock" viewBox="0 0 300 300" aria-label="アナログ時計">
-<circle cx="150" cy="150" r="140" fill="white" stroke="#aaa" stroke-width="2"/>
+<circle cx="150" cy="150" r="139" fill="white" stroke="#aaa" stroke-width="1.5"/>
 <g id="ticks"></g>
-<g id="numbers" fill="#222" font-size="15" text-anchor="middle" dominant-baseline="middle"></g>
-<line id="hour" x1="150" y1="150" x2="150" y2="88" stroke="#222" stroke-width="7" stroke-linecap="round"/>
-<line id="minute" x1="150" y1="150" x2="150" y2="55" stroke="#222" stroke-width="4" stroke-linecap="round"/>
-<line id="second" x1="150" y1="165" x2="150" y2="40" stroke="#d45b43" stroke-width="2" stroke-linecap="round"/>
+<g id="numbers" fill="#222" font-size="19" text-anchor="middle" dominant-baseline="middle"></g>
+<line id="hour" x1="150" y1="150" x2="150" y2="86" stroke="#222" stroke-width="6" stroke-linecap="round"/>
+<line id="minute" x1="150" y1="150" x2="150" y2="47" stroke="#222" stroke-width="3.5" stroke-linecap="round"/>
+<line id="second" x1="150" y1="165" x2="150" y2="35" stroke="#d45b43" stroke-width="1.6" stroke-linecap="round"/>
 <circle cx="150" cy="150" r="5" fill="#d45b43"/>
 </svg>
 <div class="stats">
@@ -534,23 +541,26 @@ loadSchedules();
 loadUniformWait();
 renderSchedules();
 
+/* 目盛り */
 for(let i=0;i<60;i++){
  const a=i*Math.PI/30;
  const major=i%5===0;
  const line=document.createElementNS("http://www.w3.org/2000/svg","line");
- line.setAttribute("x1",150+Math.sin(a)*(major?119:126));
- line.setAttribute("y1",150-Math.cos(a)*(major?119:126));
+ line.setAttribute("x1",150+Math.sin(a)*(major?119:125));
+ line.setAttribute("y1",150-Math.cos(a)*(major?119:125));
  line.setAttribute("x2",150+Math.sin(a)*(major?132:130));
  line.setAttribute("y2",150-Math.cos(a)*(major?132:130));
  line.setAttribute("stroke","#555");
  line.setAttribute("stroke-width",major?2:1);
  $("ticks").appendChild(line);
 }
+
+/* 文字盤の数字 */
 for(let i=1;i<=12;i++){
  const a=i*Math.PI/6;
  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
- t.setAttribute("x",150+Math.sin(a)*105);
- t.setAttribute("y",150-Math.cos(a)*105);
+ t.setAttribute("x",150+Math.sin(a)*104);
+ t.setAttribute("y",150-Math.cos(a)*104);
  t.textContent=i;
  $("numbers").appendChild(t);
 }
