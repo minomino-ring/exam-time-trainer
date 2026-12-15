@@ -25,14 +25,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .row{display:flex;gap:10px;margin-top:14px}
 .row button{flex:1;min-width:0}
 .hidden{display:none!important}
-
-/* アナログ時計 */
-.clock{
- display:block;
- width:min(70vw,300px);
- margin:5px auto;
-}
-
+.clock{display:block;width:min(76vw,330px);margin:5px auto}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
 .stat{background:#f6f6f4;border-radius:12px;padding:13px 5px;min-width:0}
 .stat small{display:block;color:#777;margin-bottom:5px}
@@ -169,7 +162,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <svg class="clock" viewBox="0 0 300 300" aria-label="アナログ時計">
 <circle cx="150" cy="150" r="139" fill="white" stroke="#aaa" stroke-width="1.5"/>
 <g id="ticks"></g>
-<g id="numbers" fill="#222" font-size="19" text-anchor="middle" dominant-baseline="middle"></g>
+<g id="numbers" fill="#222" font-size="14" text-anchor="middle" dominant-baseline="middle"></g>
 <line id="hour" x1="150" y1="150" x2="150" y2="86" stroke="#222" stroke-width="6" stroke-linecap="round"/>
 <line id="minute" x1="150" y1="150" x2="150" y2="47" stroke="#222" stroke-width="3.5" stroke-linecap="round"/>
 <line id="second" x1="150" y1="165" x2="150" y2="35" stroke="#d45b43" stroke-width="1.6" stroke-linecap="round"/>
@@ -541,71 +534,26 @@ loadSchedules();
 loadUniformWait();
 renderSchedules();
 
-/* 目盛り */
 for(let i=0;i<60;i++){
  const a=i*Math.PI/30;
  const major=i%5===0;
  const line=document.createElementNS("http://www.w3.org/2000/svg","line");
  line.setAttribute("x1",150+Math.sin(a)*(major?119:125));
- line.setAttribute("y1",150-Math.cos(a)*(major?119:125));
- line.setAttribute("x2",150+Math.sin(a)*(major?132:130));
- line.setAttribute("y2",150-Math.cos(a)*(major?132:130));
- line.setAttribute("stroke","#555");
- line.setAttribute("stroke-width",major?2:1);
+line.setAttribute("y1",150-Math.cos(a)*(major?119:125));
+line.setAttribute("x2",150+Math.sin(a)*(major?132:130));
+line.setAttribute("y2",150-Math.cos(a)*(major?132:130));
+line.setAttribute("stroke","#555");
+line.setAttribute("stroke-width",major?2:1);
  $("ticks").appendChild(line);
 }
-
-
-/* 文字盤の数字：実際の文字領域に基づいて配置 */
-const targetRadius=108;
-
 for(let i=1;i<=12;i++){
  const a=i*Math.PI/6;
- const ux=Math.sin(a);
- const uy=-Math.cos(a);
-
  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
- t.setAttribute("x",0);
- t.setAttribute("y",0);
+ t.setAttribute("x",150+Math.sin(a)*105);
+ t.setAttribute("y",150-Math.cos(a)*105);
  t.textContent=i;
-
  $("numbers").appendChild(t);
-
- /* 数字の実際の描画領域を取得 */
- const b=t.getBBox();
-
- const corners=[
-  [b.x,b.y],
-  [b.x+b.width,b.y],
-  [b.x,b.y+b.height],
-  [b.x+b.width,b.y+b.height]
- ];
-
- /* 数字の外側の輪郭が目標半径に一致する位置を計算 */
- const maxRadius=r=>{
-  return Math.max(...corners.map(([x,y])=>
-   Math.hypot(r*ux+x,r*uy+y)
-  ));
- };
-
- let low=0;
- let high=150;
-
- for(let j=0;j<40;j++){
-  const mid=(low+high)/2;
-  if(maxRadius(mid)>targetRadius){
-   high=mid;
-  }else{
-   low=mid;
-  }
- }
-
- const r=(low+high)/2;
-
- t.setAttribute("x",150+ux*r);
- t.setAttribute("y",150+uy*r);
 }
-
 
 function virtualDate(seconds){
  return new Date(startDate.getTime()+seconds*1000);
